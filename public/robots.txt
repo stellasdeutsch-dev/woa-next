@@ -1,0 +1,6 @@
+# Read by crawlers only at a domain root (https://example.org/robots.txt). On github.io sub-path hosting
+# (/woa-next/) this copy is not read; when the site moves to its own domain, change the Sitemap line to that domain.
+User-agent: *
+Allow: /
+
+Sitemap: https://stellasdeutsch-dev.github.io/woa-next/sitemap.xml

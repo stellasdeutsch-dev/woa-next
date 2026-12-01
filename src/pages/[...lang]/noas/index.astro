@@ -14,7 +14,7 @@ import OlyChart from '../../../components/OlyChart.astro';
 const s = SX.SECTIONS.find(x => x.key === 'noas')!;
 const GUIDE_ICON: Record<string, string> = { 'Member Engagement': 'friendship', 'Branding & Marketing': 'design', 'Project Delivery': 'target', 'Leadership & Governance': 'leadership', 'Finance Management': 'grant', 'Stakeholder Engagement': 'alliance', 'Best Practices': 'practice' };
 ---
-<Base title={s.title} image={b(s.img)} description={s.lead}>
+<Base title={s.title} image={b(s.img)} description={s.lead} crumbs={[{ label: s.title }]}>
   <SectionHero s={s} />
 
   <section class="section">

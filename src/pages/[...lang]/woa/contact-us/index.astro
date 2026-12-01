@@ -9,11 +9,11 @@ const page = D.page;
 import { b, url, EMAIL, SOCIAL, tidyFormHtml, pageDesc } from '../../../../lib/site';
 const p = page('/woa/contact-us/');
 ---
-<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: 'WOA', href: '/woa/' }, { label: p.title }]}>
   <PageHero title={p.title} crumbs={[{ label: 'WOA', href: '/woa/' }, { label: p.title }]} bg={b(p.bg)} compact />
   <section class="section">
     <div class="container contact">
-      <div class="form-card prose" set:html={tidyFormHtml(b(p.body))} />
+      <div class="form-card prose" set:html={tidyFormHtml(b(p.body), lang)} />
       <aside class="aside">
         <a class="c-card" href={`mailto:${EMAIL}`}><span class="topic-icon"><svg class="icon icon-lg"><use href="#i-mail" /></svg></span><span><span class="c-label">Email</span><span class="c-val">{EMAIL}</span></span></a>
         {SOCIAL.map(s => <a class="c-card" href={s.href} target="_blank" rel="noopener"><span class="topic-icon"><svg class="icon icon-lg"><use href={`#i-${s.icon}`} /></svg></span><span><span class="c-label">{s.label}</span><span class="c-val">{s.href.replace(/^https?:\/\/(www\.)?/, '')}</span></span></a>)}

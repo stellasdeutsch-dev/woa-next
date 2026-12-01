@@ -1,0 +1,19 @@
+---
+// News of one topic (src/lib/taxonomy.ts): /news/topic/<key>/, more pages at /news/topic/<key>/page/<n>/
+import Base from '../../../../layouts/Base.astro';
+import StoryList from '../../../../components/templates/StoryList.astro';
+import { dataFor } from '../../../../lib/data';
+import { b, imgOk } from '../../../../lib/site';
+import { LANGS, langParam, pageLang, navLabel } from '../../../../lib/i18n';
+import { newsTopics, newsByTopic, topicLabel } from '../../../../lib/news-archive';
+export function getStaticPaths() { return LANGS.flatMap(l => newsTopics(l).map(tp => ({ params: { lang: langParam(l), topic: tp.key } }))); }
+const lang = pageLang(Astro.params);
+const topic = Astro.params.topic!;
+const all = newsByTopic(lang, topic);
+const PER = 18;
+const title = navLabel('/news/', 'News', lang);
+const label = topicLabel(topic as any, lang);
+---
+<Base title={`${title} – ${label}`} type="Page" search={false} crumbs={[{ label: title, href: '/news/' }, { label }]}>
+  <StoryList title={title} base="/news/" all={dataFor(lang).news} items={all.slice(0, PER + 1)} page={1} pages={Math.max(1, Math.ceil((all.length - 1) / PER))} topic={topic} bg={b(all.find(s => imgOk(s.img))?.img)} />
+</Base>

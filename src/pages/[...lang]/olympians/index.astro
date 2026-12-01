@@ -13,9 +13,38 @@ const s = SX.SECTIONS.find(x => x.key === 'olympians')!;
 const rows = [L.email, L.life, L.skills];
 // the first sentence of each page's opening paragraph (the full text is on the page itself)
 const firstSentence = (t: string) => (t.match(/^.+?[.!?](?=\s+[A-ZÀ-ÖØ-Þ¿¡«“"]|$)/) || [t])[0];
+// one card per service page: the page's title, the first sentence of its own text, a link (WOF: its section name, the page holds only the agenda)
+const tr = t(lang);
+const icon = (href: string) => s.children.find(c => c.href === href)?.icon ?? 'arrow';
+const wofLabel = s.children.find(c => c.href === L.wof.href)?.label ?? L.wof.title;
+const services = [
+  { title: L.oly.title, text: firstSentence(L.oly.ps[0]), href: L.oly.href },
+  { title: L.email.title, text: firstSentence(L.email.text), href: L.email.href },
+  { title: L.health.title, text: firstSentence(L.health.text), href: L.health.href },
+  { title: L.life.title, text: firstSentence(L.life.text), href: L.life.href },
+  { title: wofLabel, text: L.wof.text, href: L.wof.href },
+  { title: L.skills.title, text: firstSentence(L.skills.text), href: L.skills.href },
+  { title: L.house.title, text: L.house.text, href: L.house.href },
+].filter(x => x.title && x.text);
 ---
-<Base title={s.title} image={b(s.img)} description={s.lead}>
+<Base title={s.title} image={b(s.img)} description={s.lead} crumbs={[{ label: s.title }]}>
   <SectionHero s={s} />
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head"><h2>{tr.sxServices}</h2></div>
+      <ul class="vb-cards cols-3 sx-services">
+        {services.map(x => (
+          <li><a class="vb-card sx-service" href={url(x.href)}>
+            <span class="vb-ico"><svg class="icon"><use href={`#i-${icon(x.href)}`} /></svg></span>
+            <h3>{x.title}</h3>
+            <p>{x.text}</p>
+            <svg class="icon sx-service-arrow"><use href="#i-arrow" /></svg>
+          </a></li>
+        ))}
+      </ul>
+    </div>
+  </section>
 
   <section class="section bg-dark ld-oly">
     <div class="container ld-oly-inner">

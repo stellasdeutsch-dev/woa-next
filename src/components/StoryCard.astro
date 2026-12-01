@@ -1,16 +1,21 @@
 ---
 import { b, imgOk, srcset, phColor, vt } from '../lib/site';
 import { langOf, fmtDateL } from '../lib/i18n';
-interface Props { item: { path: string; title: string; date?: string | null; img?: string | null; excerpt?: string }; size?: 'lg' | 'md'; showExcerpt?: boolean; headingLevel?: 'h2' | 'h3'; flags?: { src: string; w: number; h: number; name: string }[] }
-const { item, size = 'md', showExcerpt = true, headingLevel = 'h3', flags = [] } = Astro.props;
+import { cardTopic } from '../lib/news-archive';
+interface Props { item: { path: string; title: string; date?: string | null; img?: string | null; excerpt?: string }; size?: 'lg' | 'md'; showExcerpt?: boolean; headingLevel?: 'h2' | 'h3'; flags?: { src: string; w: number; h: number; name: string }[]; skipTopic?: string }
+const { item, size = 'md', showExcerpt = true, headingLevel = 'h3', flags = [], skipTopic } = Astro.props;
 const H = headingLevel;
 const lang = langOf(Astro.url.pathname);
+// a news story's topic (src/lib/taxonomy.ts), shown after the date; on a topic's own page its other topic
+const topic = cardTopic(item.path, lang, skipTopic);
 ---
 <article class:list={['card', 'story', `story-${size}`]}>
   <div class="card-media">{imgOk(item.img) ? <img src={b(item.img)} srcset={srcset(item.img)} style={[phColor(item.img), vt(item.path)].filter(Boolean).join(';')} sizes={size === 'lg' ? '(min-width: 834px) 60vw, 100vw' : '(min-width: 1200px) 384px, (min-width: 640px) 50vw, 100vw'} alt="" loading="lazy" decoding="async" /> : <span class="media-ph"><img src={b('{{BASE}}/images/world-olympians-association-logo-v2.png')} alt="" loading="lazy" /></span>}</div>
   <div class="card-body">
-    {item.date && <p class="card-meta"><svg class="icon"><use href="#i-calendar" /></svg><time datetime={item.date}>{fmtDateL(item.date, lang)}</time>{flags.length > 0 && <span class="card-flags">{flags.map(f => <img src={f.src} alt="" width={f.w} height={f.h} loading="lazy" />)}<span>{flags.map(f => f.name).join(', ')}</span></span>}</p>}
-    <H class="card-title"><a class="card-link" href={b('{{BASE}}' + item.path)}>{item.title}</a></H>
+    {item.date && <p class="card-meta"><svg class="icon"><use href="#i-calendar" /></svg><time datetime={item.date}>{fmtDateL(item.date, lang)}</time>{topic && <span class="card-topic">{topic}</span>}{flags.length > 0 && <span class="card-flags">{flags.map(f => <img src={f.src} alt="" width={f.w} height={f.h} loading="lazy" />)}<span>{flags.map(f => f.name).join(', ')}</span></span>}</p>}
+    {H === 'h2'
+      ? <h2 class="card-title"><a class="card-link" href={b('{{BASE}}' + item.path)}>{item.title}</a></h2>
+      : <h3 class="card-title"><a class="card-link" href={b('{{BASE}}' + item.path)}>{item.title}</a></h3>}
     {showExcerpt && item.excerpt && <p class="card-text">{item.excerpt}</p>}
   </div>
 </article>

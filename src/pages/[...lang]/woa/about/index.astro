@@ -35,9 +35,13 @@ const hist = cheerio.load(page('/woa/about/history/').body);
 const years = hist('p strong').map((_, s) => hist(s).text().trim()).get().filter(t => /^\d{4}$/.test(t));
 const stat1 = leadText.match(/over ([\d,]+) living Olympians/);
 const stat2 = paras[0]?.match(/There are (\d+) National Olympians Associations/);
+// Governance and documents: constitutions, strategic plans, audit reports and the IOC–WOA declaration already on the site
+import { governanceDocs } from '../../../../lib/sections-next';
+import { fmtDateL } from '../../../../lib/i18n';
+const gov = governanceDocs(lang);
 const facts = (s: string) => s.replace(/(over [\d,]+ living Olympians|\d+ National Olympians Associations \(NOAs\))/g, '<strong class="fact">$1</strong>');
 ---
-<Base title={aboutTitle} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={aboutTitle} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: 'WOA', href: '/woa/' }, { label: aboutTitle }]}>
   <PageHero title={aboutTitle} crumbs={[{ label: 'WOA', href: '/woa/' }, { label: aboutTitle }]} bg={b(p.bg)} lead={leadText} />
   <Tabs tabs={p.tabs} current={BASE + Lx('/woa/about/', lang)} />
 
@@ -97,6 +101,26 @@ const facts = (s: string) => s.replace(/(over [\d,]+ living Olympians|\d+ Nation
       </a>
     </div>
   </section>
+
+  {gov.length > 0 && (
+    <section class="section bg-grey">
+      <div class="container">
+        <div class="section-head"><h2>{tr.sxGovernance}</h2></div>
+        <ul class="vb-docs cols-3 sx-docs">
+          {gov.map(d => (
+            <li class="sx-doc">
+              <a class="vb-doc" href={b(d.href)} target="_blank" rel="noopener">
+                <span class="vb-ico"><svg class="icon"><use href="#i-doc" /></svg></span>
+                <span class="vb-doc-name">{d.title}<span class="vb-doc-type">{[d.year, d.info.ext, d.info.size].filter(Boolean).join(' · ')}</span></span>
+                <svg class="icon"><use href="#i-download" /></svg>
+              </a>
+              {d.source && <a class="sx-doc-src" href={url(d.source.path)}><svg class="icon icon-sm"><use href="#i-news" /></svg>{navLabel('/news/', 'News', lang)} · {fmtDateL(d.source.date, lang)}</a>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
 </Base>
 
 <style>

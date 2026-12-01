@@ -8,6 +8,8 @@ export function getStaticPaths() { return LANG_PARAMS; }
 const lang = pageLang(Astro.params); const tr = tFor(lang); const D = dataFor(lang);
 const page = D.page;
 import { b, url, pageDesc } from '../../../../lib/site';
+import { fmtDateL } from '../../../../lib/i18n';
+import { grantsDates, grantKind, fundedProjects } from '../../../../lib/sections-next';
 
 const p = page('/noas/grants/');
 const $ = cheerio.load(b(p.body), null, false);
@@ -29,10 +31,31 @@ const CAT_ORDER = ['grant', 'solidarity', 'life'];
 const ideasNote = $('p').map((_, el) => $(el).text().trim()).get().find(t => /suggested by any Olympian|suggérées par tout Olympien|puede sugerir ideas/i.test(t)) ?? '';
 const OLYMPIAN = { en: 'Olympian', fr: 'Olympien', es: 'Atleta olímpico' }[lang];
 const amountFor = (t: string) => { const a = amounts.find(x => x.includes(t.replace(' Grants', ''))); return a ? (a.split(/\s[–-]\s/)[1] || '') : ''; };
+// status of the round, worked out from the page's own dates (built in, checked again in the browser)
+const G = grantsDates(lang);
+const KIND = { open: tr.sxOpens, close: tr.sxCloses, results: tr.sxResults, '': '' };
+const now = new Date();
+const buildState = G.close && now > G.close.at!.end ? 'closed' : G.firstOpen && now < G.firstOpen.at!.start ? 'upcoming' : 'open';
+const STATES = [
+  { key: 'upcoming', label: tr.sxUpcoming, row: G.firstOpen },
+  { key: 'open', label: tr.sxOpen, row: G.close },
+  { key: 'closed', label: tr.sxClosed, row: G.close },
+].filter(x => x.row);
+const funded = fundedProjects(lang);
 ---
-<Base title={`${p.section} | ${title}`} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={`${p.section} | ${title}`} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: navLabel('/noas/', 'NOAs', lang), href: '/noas/' }, { label: p.section }]}>
   <PageHero title={p.section} crumbs={[{ label: navLabel('/noas/', 'NOAs', lang), href: '/noas/' }, { label: p.section }]} bg={b(p.bg)}>
     <div class="lead" set:html={aim} />
+    {G.close && (
+      <p class="sx-status" data-sx-status data-open={G.firstOpen?.at?.start.toISOString()} data-close={G.close.at!.end.toISOString()}>
+        {STATES.map(x => (
+          <span class="sx-status-row" data-state={x.key} hidden={x.key !== buildState}>
+            <span class:list={['sx-status-pill', `is-${x.key}`]}><svg class="icon icon-sm"><use href={x.key === 'closed' ? '#i-check' : '#i-calendar'} /></svg>{x.label}</span>
+            <span class="sx-status-text"><strong>{x.row!.when}</strong> {x.row!.what}</span>
+          </span>
+        ))}
+      </p>
+    )}
   </PageHero>
 
   <section class="section">
@@ -68,10 +91,27 @@ const amountFor = (t: string) => { const a = amounts.find(x => x.includes(t.repl
     <div class="container">
       <div class="section-head"><h2>{datesTitle}</h2></div>
       <ol class="steps">
-        {dates.map((d, i) => <li><span class="step-num">{i + 1}</span><p class="step-when"><svg class="icon icon-sm"><use href="#i-calendar" /></svg><span class="fact">{d.when}</span></p><p class="step-what">{d.what}</p></li>)}
+        {dates.map((d, i) => <li><span class="sx-step-top"><span class="step-num">{i + 1}</span>{grantKind(d.what) && <span class="sx-kind">{KIND[grantKind(d.what)]}</span>}</span><p class="step-when"><svg class="icon icon-sm"><use href="#i-calendar" /></svg><span class="fact">{d.when}</span></p><p class="step-what">{d.what}</p></li>)}
       </ol>
     </div>
   </section>
+
+  {funded.length > 0 && (
+    <section class="section">
+      <div class="container">
+        <div class="section-head"><h2>{tr.sxFunded}</h2></div>
+        <ul class="sx-links">
+          {funded.map(n => (
+            <li><a class="sx-link" href={b('{{BASE}}' + n.path)}>
+              <span class="sx-link-date"><svg class="icon icon-sm"><use href="#i-calendar" /></svg><time datetime={n.date ?? undefined}>{fmtDateL(n.date, lang)}</time></span>
+              <span class="sx-link-title">{n.title}</span>
+              <svg class="icon sx-link-arrow"><use href="#i-arrow" /></svg>
+            </a></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
 
   <section class="section">
     <div class="container criteria">
@@ -84,6 +124,14 @@ const amountFor = (t: string) => { const a = amounts.find(x => x.includes(t.repl
     </div>
   </section>
 </Base>
+<script>
+  // the round's status follows today's date, not the date of the build
+  document.querySelectorAll<HTMLElement>('[data-sx-status]').forEach(el => {
+    const now = Date.now(); const o = Date.parse(el.dataset.open || ''); const c = Date.parse(el.dataset.close || '');
+    const st = c && now > c ? 'closed' : o && now < o ? 'upcoming' : 'open';
+    el.querySelectorAll<HTMLElement>('[data-state]').forEach(r => { r.hidden = r.dataset.state !== st; });
+  });
+</script>
 <style>
   .lead-block { font-size: var(--fs-lead); max-width: none; }
   .amounts { list-style: none; margin: var(--sp-6) 0; padding: 0; display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }

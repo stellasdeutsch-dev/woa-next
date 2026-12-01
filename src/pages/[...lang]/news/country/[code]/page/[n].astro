@@ -1,0 +1,22 @@
+---
+import Base from '../../../../../../layouts/Base.astro';
+import StoryList from '../../../../../../components/templates/StoryList.astro';
+import { dataFor } from '../../../../../../lib/data';
+import { b, imgOk } from '../../../../../../lib/site';
+import { LANGS, langParam, pageLang, navLabel } from '../../../../../../lib/i18n';
+import { newsCountries, newsByCountry, countryName } from '../../../../../../lib/news-archive';
+const PER = 18;
+export function getStaticPaths() {
+  return LANGS.flatMap(l => newsCountries(l).flatMap(c => { const n = Math.ceil((c.n - 1) / 18); return Array.from({ length: Math.max(0, n - 1) }, (_, k) => ({ params: { lang: langParam(l), code: c.code, n: String(k + 2) } })); }));
+}
+const lang = pageLang(Astro.params);
+const code = Astro.params.code!;
+const all = newsByCountry(lang, code);
+const n = Number(Astro.params.n);
+const items = all.slice(1 + (n - 1) * PER, 1 + n * PER);
+const title = navLabel('/news/', 'News', lang);
+const label = countryName(code, lang);
+---
+<Base title={`${title} – ${label} – ${n}`} type="Page" search={false} crumbs={[{ label: title, href: '/news/' }, { label, href: `/news/country/${code}/` }, { label: String(n) }]}>
+  <StoryList title={title} base="/news/" all={dataFor(lang).news} items={items} page={n} pages={Math.ceil((all.length - 1) / PER)} country={code} bg={b(all.find(s => imgOk(s.img))?.img)} />
+</Base>

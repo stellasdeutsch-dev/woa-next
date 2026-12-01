@@ -12,7 +12,7 @@ const p = page('/woa/leadership/');
 const split = (n: string) => n.replace(/\s+OLY$/, '');
 const hasOly = (n: string) => /\sOLY$/.test(n);
 ---
-<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: 'WOA', href: '/woa/' }, { label: p.title }]}>
   <PageHero title={p.title} crumbs={[{ label: 'WOA', href: '/woa/' }, { label: p.title }]} bg={b(p.bg)} />
   <section class="section-tight">
     <div class="container">
@@ -74,7 +74,7 @@ const hasOly = (n: string) => /\sOLY$/.test(n);
   @media (min-width: 834px) { .people { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (min-width: 1200px) { .people { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
   .person-btn { all: unset; display: flex; flex-direction: column; height: 100%; cursor: pointer; }
-  .person-btn:focus-visible { outline: 2px solid var(--c-gold); outline-offset: 2px; }
+  .person-btn:focus-visible { outline: 3px solid var(--c-black); outline-offset: 2px; }
   .person .card-media { aspect-ratio: 4 / 5; display: block; }
   .person .card-body { gap: 6px; padding: var(--sp-4); }
   .person .card-title { font-size: 1.0625rem; }

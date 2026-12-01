@@ -23,13 +23,18 @@ const isCur = (href: string, children?: { href: string }[]) => {
     </a>
     <nav class="main-nav" aria-label={tr.main}>
       <ul>
-        {NAV.map(item => (
+        {NAV.map((item, i) => (
           <li class={item.children ? 'has-sub' : ''}>
-            <a href={url(item.href)} aria-current={isCur(item.href, item.children) ? 'page' : undefined}>
-              {item.label}{item.children && <svg class="icon icon-sm"><use href="#i-chevron" /></svg>}
-            </a>
+            {item.children ? (
+              <span class="nav-top">
+                <a href={url(item.href)} aria-current={isCur(item.href, item.children) ? 'page' : undefined}>{item.label}</a>
+                <button class="nav-sub-btn" type="button" aria-expanded="false" aria-controls={`mega-${i}`} aria-label={(tr.subMenu || '{label}').replace('{label}', item.label)}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron" /></svg></button>
+              </span>
+            ) : (
+              <a href={url(item.href)} aria-current={isCur(item.href, item.children) ? 'page' : undefined}>{item.label}</a>
+            )}
             {item.children && (
-              <div class="mega">
+              <div class="mega" id={`mega-${i}`}>
                 <div class="container mega-inner">
                   {sec(item.href) && (
                     <a class="mega-feature" href={url(item.href)}>
@@ -52,8 +57,8 @@ const isCur = (href: string, children?: { href: string }[]) => {
     </nav>
     <div class="header-actions">
       {alts.length > 1 && <div class="lang-switch">
-        <button class="lang-btn" type="button" aria-label={tr.language} aria-haspopup="true"><svg class="icon"><use href="#i-globe" /></svg><span>{lang.toUpperCase()}</span></button>
-        <ul class="lang-menu">
+        <button class="lang-btn" type="button" aria-expanded="false" aria-controls="lang-menu"><svg class="icon" aria-hidden="true"><use href="#i-globe" /></svg><span>{lang.toUpperCase()}</span><span class="sr-only"> ({LANG_NAME[lang]}) – {LANGS.map((l, k) => <>{k ? ', ' : ''}<span lang={l}>{t(l).language}</span></>)}</span></button>
+        <ul class="lang-menu" id="lang-menu">
           {alts.map(a => <li><a href={a.href} hreflang={a.l} lang={a.l} aria-current={a.l === lang ? 'true' : undefined}>{a.name}</a></li>)}
         </ul>
       </div>}
@@ -102,13 +107,19 @@ const isCur = (href: string, children?: { href: string }[]) => {
   .main-nav { flex: 1; display: none; }
   .main-nav > ul { display: flex; justify-content: center; gap: 2px; list-style: none; margin: 0; padding: 0; }
   .main-nav > ul > li { display: flex; align-items: center; height: var(--header-h); }
-  .main-nav > ul > li > a { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: var(--radius); font-weight: 600; font-size: 1rem; white-space: nowrap; transition: background var(--t), color var(--t); }
-  .main-nav > ul > li > a .icon { transition: transform var(--t); }
-  .main-nav > ul > li > a:hover, .main-nav li.has-sub:hover > a, .main-nav li.has-sub:focus-within > a { background: var(--c-grey-50); }
-  .main-nav > ul > li > a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--c-gold); }
-  .main-nav li.has-sub:hover > a .icon, .main-nav li.has-sub:focus-within > a .icon { transform: rotate(180deg); }
+  .main-nav > ul > li > a, .nav-top { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: var(--radius); font-weight: 600; font-size: 1rem; white-space: nowrap; transition: background var(--t), color var(--t); }
+  .nav-top { gap: 0; padding: 0; }
+  .nav-top > a { display: inline-flex; align-items: center; height: 44px; padding: 0 0 0 16px; border-radius: var(--radius); }
+  .nav-sub-btn { display: inline-flex; align-items: center; height: 44px; padding: 0 16px 0 6px; border: 0; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .nav-sub-btn .icon { transition: transform var(--t); }
+  .main-nav > ul > li > a:hover, .nav-top:hover, .main-nav li.has-sub.open .nav-top, .main-nav li.has-sub:focus-within .nav-top { background: var(--c-grey-50); }
+  .main-nav > ul > li > a[aria-current="page"], .nav-top:has(> a[aria-current="page"]) { box-shadow: inset 0 -3px 0 var(--c-gold); }
+  .main-nav li.has-sub.open .nav-sub-btn .icon { transform: rotate(180deg); }
+  @media (hover: hover) { .main-nav li.has-sub:hover:not(.hover-off) .nav-top { background: var(--c-grey-50); } .main-nav li.has-sub:hover:not(.hover-off) .nav-sub-btn .icon { transform: rotate(180deg); } }
   .mega { position: absolute; left: 0; right: 0; top: 100%; background: var(--c-white); border-top: 1px solid var(--c-grey-200); border-bottom: 1px solid var(--c-grey-200); box-shadow: 0 24px 40px rgba(0, 0, 0, .08); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity var(--t), transform var(--t), visibility var(--t); }
-  .has-sub:hover .mega, .has-sub:focus-within .mega { opacity: 1; visibility: visible; transform: none; }
+  /* opens on hover (mouse), on the arrow button (click, Enter, Space) and, without scripts, on keyboard focus; Escape closes it */
+  .has-sub.open .mega, :global(html:not(.js)) .has-sub:focus-within .mega { opacity: 1; visibility: visible; transform: none; }
+  @media (hover: hover) { .has-sub:hover:not(.hover-off) .mega { opacity: 1; visibility: visible; transform: none; } }
   .mega-inner { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: var(--sp-8); padding-block: var(--sp-6) var(--sp-7); }
   .mega-feature { display: grid; grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 6px var(--sp-4); align-items: start; padding: var(--sp-3); margin: calc(var(--sp-3) * -1); border-radius: var(--radius-lg); transition: background var(--t); }
   .mega-feature:hover { background: var(--c-grey-50); }
@@ -125,14 +136,15 @@ const isCur = (href: string, children?: { href: string }[]) => {
   .mega-list a:hover, .mega-list a[aria-current="page"] { background: var(--c-grey-50); }
   .lang-switch { position: relative; }
   .lang-btn { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius); background: transparent; font: inherit; font-weight: 700; font-size: var(--fs-small); color: inherit; cursor: pointer; transition: background var(--t); }
-  .lang-btn:hover, .lang-switch:focus-within .lang-btn { background: var(--c-grey-50); }
+  .lang-btn:hover, .lang-switch:focus-within .lang-btn, .lang-switch.open .lang-btn { background: var(--c-grey-50); }
   .lang-menu { position: absolute; right: 0; top: 100%; min-width: 160px; margin: 0; padding: 6px; list-style: none; background: var(--c-white); border: 1px solid var(--c-grey-200); border-radius: var(--radius-lg); box-shadow: var(--shadow); opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity var(--t), transform var(--t), visibility var(--t); z-index: 5; }
-  .lang-switch:hover .lang-menu, .lang-switch:focus-within .lang-menu { opacity: 1; visibility: visible; transform: none; }
+  .lang-switch.open .lang-menu, :global(html:not(.js)) .lang-switch:focus-within .lang-menu { opacity: 1; visibility: visible; transform: none; }
+  @media (hover: hover) { .lang-switch:hover:not(.hover-off) .lang-menu { opacity: 1; visibility: visible; transform: none; } }
   .lang-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--radius); font-weight: 600; font-size: var(--fs-small); transition: background var(--t); }
   .lang-menu a:hover { background: var(--c-grey-50); }
   .lang-menu a[aria-current] { font-weight: 800; }
   .lang-menu a[aria-current]::after { content: ''; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--c-gold); }
-  @media (max-width: 1199px) { .lang-switch { display: none; } }
+  @media (max-width: 1199px) { .lang-btn { padding: 0 8px; } }
   .mm-langs { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-2); }
   .mm-langs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--c-grey-200); border-radius: 999px; font-weight: 600; font-size: var(--fs-small); transition: border-color var(--t); }
   .mm-langs a:hover { border-color: var(--c-black); }
@@ -161,3 +173,34 @@ const isCur = (href: string, children?: { href: string }[]) => {
   .mm-list details a:hover, .mm-list a[aria-current="page"] { background: var(--c-grey-50); }
   .mm-foot { margin-top: auto; padding: var(--sp-5) var(--gutter) var(--sp-7); display: grid; gap: var(--sp-3); }
 </style>
+
+<script>
+  // Menus (WAI-ARIA APG disclosure navigation): the arrow buttons and the language button open their panel on click, Enter or Space;
+  // Escape closes it and puts focus back on its button; moving focus or clicking elsewhere closes it; a mouse hover still opens it.
+  const header = document.querySelector('.site-header');
+  if (header) {
+    type Box = { box: HTMLElement; btn: HTMLButtonElement };
+    const boxes: Box[] = [...header.querySelectorAll<HTMLElement>('.has-sub, .lang-switch')]
+      .map((box) => ({ box, btn: box.querySelector<HTMLButtonElement>('.nav-sub-btn, .lang-btn')! })).filter((x) => x.btn);
+    const isOpen = (x: Box) => x.box.classList.contains('open');
+    const set = (x: Box, open: boolean) => { x.box.classList.toggle('open', open); x.btn.setAttribute('aria-expanded', String(open)); };
+    const closeAll = (except?: Box) => boxes.forEach((x) => { if (x !== except && isOpen(x)) set(x, false); });
+    for (const x of boxes) {
+      x.btn.addEventListener('click', () => { const open = !isOpen(x); closeAll(x); set(x, open); x.box.classList.remove('hover-off'); });
+      x.box.addEventListener('focusout', (e) => { const to = e.relatedTarget as Node | null; if (to && !x.box.contains(to)) set(x, false); });
+      x.box.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') closeAll(x); });
+      x.box.addEventListener('pointerleave', () => x.box.classList.remove('hover-off'));
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      // a panel shown by hover is dismissed too (WCAG 1.4.13) until the pointer leaves it
+      for (const x of boxes) if (x.box.matches(':hover')) x.box.classList.add('hover-off');
+      const open = boxes.find(isOpen);
+      if (!open) return;
+      const hadFocus = open.box.contains(document.activeElement);
+      set(open, false);
+      if (hadFocus) open.btn.focus();
+    });
+    document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.has-sub, .lang-switch')) closeAll(); });
+  }
+</script>

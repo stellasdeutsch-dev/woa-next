@@ -732,7 +732,8 @@ p { margin: 0; text-wrap: pretty; }
   @supports (animation-timeline: view()) {
     /* words light up one by one as the sentence moves up the screen */
     .scrub .w { animation: word-light linear both; animation-timeline: view(); animation-range: entry 80% cover 42%; }
-    @keyframes word-light { from { opacity: .16; } to { opacity: 1; } }
+    /* starts at .52: the lightest word still has 3:1 against white (ink #262626) and black (white text); grey second-tone words: see Accessibility (next) */
+    @keyframes word-light { from { opacity: .52; } to { opacity: 1; } }
     /* big photos open up and drift slightly while scrolling */
     .ld-media img, .news-lead-photo img, .door-photo img { animation: photo-open linear both; animation-timeline: view(); animation-range: entry 0% cover 60%; }
     @keyframes photo-open { from { scale: 1.12; } to { scale: 1; } }
@@ -1114,3 +1115,180 @@ dialog::backdrop { opacity: var(--swipe-bd, 1); }
 .vb-bp-link:hover { color: var(--c-gold-dark); }
 .vb-bp-link:hover .icon { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .bp-card:hover .bp-media img, .vb-bp-link:hover .icon { transform: none; } .prose .bp-media img, .vb-bp-link .icon { transition: none; } }
+
+/* ---------- Sections (next) ---------- */
+/* Grants: status of the round in the hero, worked out from the page's own dates */
+.sx-status { margin-top: var(--sp-4); }
+.sx-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.sx-status-row[hidden] { display: none; }
+.sx-status-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; font-weight: 700; font-size: var(--fs-small); line-height: 1; background: var(--c-white); color: var(--c-black); }
+.sx-status-pill.is-open { background: var(--c-gold); }
+.sx-status-pill.is-closed { background: #e6e6e6; }
+.sx-status-text { color: #f0f0f0; font-size: var(--fs-small); line-height: 1.45; }
+.sx-status-text strong { color: var(--c-white); }
+/* Grants: what each date is (opens / closes / results) */
+.sx-step-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.sx-kind { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--c-grey-50); border: 1px solid var(--c-grey-200); font-size: var(--fs-xs); font-weight: 600; line-height: 1; }
+/* list of linked stories (funded projects) */
+.sx-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 834px) { .sx-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sx-link { display: grid; grid-template-columns: minmax(0, 1fr) 20px; grid-template-areas: "date arrow" "title arrow"; gap: 6px var(--sp-4); align-items: center; height: 100%; padding: var(--sp-4) var(--sp-5); background: var(--c-white); border: 1px solid var(--c-grey-200); border-radius: var(--radius-lg); transition: border-color var(--t); }
+.sx-link:hover { border-color: var(--c-gold); box-shadow: var(--shadow-hover); }
+.sx-link-date { grid-area: date; display: inline-flex; align-items: center; gap: 6px; color: var(--c-grey-600); font-size: var(--fs-xs); font-weight: 500; }
+.sx-link-title { grid-area: title; font-weight: 600; line-height: 1.35; }
+.sx-link-arrow { grid-area: arrow; width: 20px; height: 20px; color: var(--c-grey-600); transition: transform var(--t), color var(--t); }
+.sx-link:hover .sx-link-arrow { color: var(--c-black); transform: translateX(3px); }
+/* Olympians: one card per service page */
+@media (min-width: 1200px) { .vb-cards.sx-services { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sx-services > li { min-width: 0; }
+.sx-service { height: 100%; grid-template-rows: auto auto 1fr auto; }
+.sx-service-arrow { width: 20px; height: 20px; color: var(--c-grey-600); transition: transform var(--t), color var(--t); }
+.sx-service:hover .sx-service-arrow { color: var(--c-black); transform: translateX(3px); }
+/* OLY: after you register (quoted sentence and its source story) */
+.vb-panel.sx-after { background: var(--c-white); }
+.sx-after h2 { font-size: var(--fs-h4); line-height: 1.3; }
+.sx-after p { line-height: 1.55; }
+.sx-source { font-size: var(--fs-small); align-items: flex-start; }
+.sx-source .icon { flex: none; margin-top: 2px; }
+/* About: governance documents, with the story that links a file */
+.sx-doc { display: grid; gap: var(--sp-2); align-content: start; min-width: 0; }
+.sx-doc-src { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 2px var(--sp-4); color: var(--c-grey-700); font-size: var(--fs-xs); font-weight: 600; transition: color var(--t); }
+.sx-doc-src:hover { color: var(--c-gold-dark); }
+/* NOA Guide overview: all chapter downloads */
+.sx-guide-docs { margin-top: var(--sp-8); }
+.sx-guide-docs h2 { font-size: var(--fs-h3); margin-bottom: var(--sp-5); }
+@media (prefers-reduced-motion: reduce) { .sx-link, .sx-link-arrow, .sx-service-arrow, .sx-doc-src { transition: none; } .sx-link:hover .sx-link-arrow, .sx-service:hover .sx-service-arrow { transform: none; } }
+
+/* ---------- Accessibility (next) ---------- */
+/* scroll-lit statement: grey second-tone words (.w2) start brighter so their lightest state keeps 3:1 too (grey-600 on white, #8d8d8d on black) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scrub .w2 { animation-name: word-light-2; }
+    @keyframes word-light-2 { from { opacity: .76; } to { opacity: 1; } }
+  }
+}
+/* search fields hide the browser outline: the ring goes on their wrapper (site search dialog, NOA directory) */
+.sd-form:has(input:focus-visible) { outline: 3px solid var(--c-black); outline-offset: -3px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.dir-search:has(input:focus-visible) { outline: 3px solid var(--c-gold); outline-offset: 2px; }
+/* whole-card links: the ring goes round the card, not just the title text */
+@supports selector(:has(*)) {
+  .card:has(.card-link:focus-visible) { outline: 3px solid var(--c-black); outline-offset: 2px; }
+  .bg-dark .card:has(.card-link:focus-visible) { outline-color: var(--c-gold); }
+  .card .card-link:focus-visible { outline: none; }
+}
+/* "Read More" folds sit on light backgrounds: black ring (gold on white is 2.4:1) */
+.vb-more-btn:focus-visible { outline: 3px solid var(--c-black); outline-offset: 3px; }
+.bg-dark .vb-more-btn:focus-visible { outline-color: var(--c-gold); }
+/* tab panels can take focus (APG tabs): the ring sits just outside the panel */
+.tab-panel[role="tabpanel"]:focus-visible { outline-offset: 6px; border-radius: var(--radius); }
+/* imported anti-spam fields stay out of sight (also aria-hidden and out of the Tab order) */
+.hp-field { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; pointer-events: none; }
+
+/* ---------- News (next) ---------- */
+/* topic chips (same look as the year pills, StoryList) and the country list in the news hero */
+.news-filters { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); margin-top: calc(-1 * var(--sp-2)); }
+.news-filters .topic-pills.year-pills { margin-top: 0; }
+.topic-pills .pill .icon { width: 16px; height: 16px; }
+.pill-n { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+.hero:has(.country-pick[open]) { z-index: 30; }
+.country-pick { position: relative; max-width: 100%; }
+.country-pick > summary { list-style: none; background: transparent; color: var(--c-white); border-color: rgba(255, 255, 255, .35); }
+.country-pick > summary::-webkit-details-marker { display: none; }
+.country-pick > summary:hover, .country-pick[open] > summary { border-color: var(--c-white); }
+.country-pick > summary.on { background: var(--c-white); color: var(--c-black); border-color: var(--c-white); }
+.country-pick > summary .icon { width: 16px; height: 16px; }
+.country-pick > summary img { width: auto; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
+.country-pick .icon-chev { transition: transform var(--t); }
+.country-pick[open] .icon-chev { transform: rotate(180deg); }
+.country-list { position: absolute; top: calc(100% + 8px); left: 0; z-index: 2; width: min(340px, calc(100vw - 2 * var(--gutter))); max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 6px; list-style: none; background: var(--c-white); color: var(--c-black); border: 1px solid var(--c-grey-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-hover); }
+.country-list a { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border-radius: var(--radius); font-size: var(--fs-small); font-weight: 600; line-height: 1.3; transition: background var(--t), color var(--t); }
+.country-list a:hover { background: var(--c-grey-50); }
+.country-list a[aria-current="page"] { background: var(--c-black); color: var(--c-white); }
+.country-list a[aria-current="page"]:hover { background: var(--c-grey-700); }
+.cl-flag { display: grid; place-items: center; }
+.cl-flag img { width: auto; max-width: 24px; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
+.cl-name { hyphens: auto; }
+.cl-n { font-weight: 500; color: var(--c-grey-600); font-variant-numeric: tabular-nums; }
+.country-list a[aria-current="page"] .cl-n { color: inherit; opacity: .75; }
+/* topic of a story on its card: same small text as the date, after it */
+.card-meta:has(.card-topic) { flex-wrap: wrap; row-gap: 4px; }
+.card-topic { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--c-grey-200); }
+/* one next step under an article (src/lib/news-archive.ts), in the style of the "submit a best practice" link */
+.art-next { margin-top: var(--sp-7); }
+.next-step { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); background: var(--c-gold); color: var(--c-black); border-radius: var(--radius-lg); font-weight: 700; line-height: 1.35; transition: background var(--t), color var(--t); }
+.next-step .icon-arrow { margin-left: auto; transition: transform var(--t); }
+.next-step:hover { background: var(--c-black); color: var(--c-white); }
+.next-step:hover .icon-arrow { transform: translateX(4px); }
+.next-step-flag { flex: none; width: auto; height: 18px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
+@media (prefers-reduced-motion: reduce) { .next-step:hover .icon-arrow { transform: none; } .country-pick .icon-chev, .next-step .icon-arrow { transition: none; } }
+
+/* ---------- Forms (next) ---------- */
+/* Error summary and messages (GOV.UK pattern), "(optional)", date of birth boxes, country combobox, photo list, privacy line, draft note.
+   Markup: tidyForms() in src/lib/site.ts; behaviour: src/lib/forms-client.ts. Same fonts, colours and radii as the fields above. */
+.prose .optional { font-weight: 400; color: var(--c-grey-600); }
+.prose form .field, .prose form legend, .prose form label { scroll-margin-top: calc(var(--header-h) + var(--sp-4)); }
+.error-summary { display: grid; padding: var(--sp-5); border: 2px solid var(--c-error); border-radius: var(--radius-lg); background: var(--c-white); scroll-margin-top: calc(var(--header-h) + var(--sp-4)); }
+.error-summary:focus { outline: 3px solid var(--c-black); outline-offset: 2px; }
+.prose .error-summary-title { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-size: var(--fs-h4); line-height: 1.3; }
+.error-summary-title .icon { color: var(--c-error); }
+.prose .error-summary-list { list-style: none; padding: 0; margin: var(--sp-3) 0 0; display: grid; gap: var(--sp-2); }
+.prose .error-summary-list li { margin: 0; }
+.prose .error-summary-list li::before { content: none; }
+.prose .error-summary-list a:not(.btn):not(.doc-row):not([class*="vb-"]) { color: var(--c-error); font-weight: 600; text-decoration-color: currentColor; }
+.prose .error-summary-list a:not(.btn):not(.doc-row):not([class*="vb-"]):hover { color: var(--c-ink); text-decoration-color: var(--c-ink); }
+.field-error { margin: 0; color: var(--c-error); font-weight: 600; font-size: var(--fs-small); line-height: 1.4; white-space: pre-line; } /* several photo messages: one per line */
+.form-grid > .field-error { margin-bottom: calc(var(--sp-2) - var(--sp-4)); } /* a message above a consent box sits close to it */
+.prose input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]), .prose select[aria-invalid="true"], .prose textarea[aria-invalid="true"] { border-color: var(--c-error); box-shadow: inset 0 0 0 1px var(--c-error); }
+.prose input[type=checkbox][aria-invalid="true"], .prose input[type=radio][aria-invalid="true"] { outline: 2px solid var(--c-error); outline-offset: 2px; }
+/* questions with several boxes: fieldset + legend that look like a field label */
+.form-grid > fieldset.field { margin: 0; }
+.prose fieldset.field-date, .prose fieldset.field-choice { gap: 6px; }
+.prose .field-date > legend, .prose .field-choice > legend { margin: 0 0 2px; font-size: var(--fs-small); font-weight: 600; line-height: 1.35; color: var(--c-ink); }
+.prose .field-choice > legend b, .prose .field-choice > legend strong { color: var(--c-grey-600); font-weight: 600; }
+.prose .field-choice > legend em, .prose .field-choice > legend i { font-weight: 400; color: var(--c-grey-600); }
+.prose .field-hint { margin: 0; font-size: var(--fs-small); line-height: 1.4; color: var(--c-grey-600); }
+.prose .choice-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.prose .choice-list li { margin: 0; }
+.prose .choice-list li::before { content: none; }
+.prose .field-choice > input[type=text] { margin-top: var(--sp-1); }
+/* date of birth: day, month, year */
+.date-input { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); }
+.date-part { display: grid; gap: 4px; }
+.date-day, .date-month { width: 4.75rem; }
+.date-year { width: 6.5rem; }
+.prose .field-date .date-part label { font-weight: 400; }
+/* country: type to filter, pick from the list (the native select stays hidden behind it) */
+.combo { position: relative; min-width: 0; }
+.combo select[hidden] { display: none; }
+.prose .combo .combo-input { padding-right: 48px; }
+.combo-toggle { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius); background: transparent; color: var(--c-grey-600); cursor: pointer; transition: background var(--t), color var(--t); }
+.combo-toggle:hover { background: var(--c-grey-100); color: var(--c-ink); }
+.combo-toggle .icon { width: 18px; height: 18px; transition: transform var(--t); }
+.combo-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.prose .combo-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; background: var(--c-white); border: 1px solid var(--c-grey-300); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.prose .combo-list[hidden] { display: none; }
+.prose .combo-list li { margin: 0; padding: 10px 12px; border-radius: var(--radius); font-size: var(--fs-body); line-height: 1.35; cursor: pointer; transition: background var(--t); }
+.prose .combo-list li::before { content: none; }
+.prose .combo-list li:hover { background: var(--c-grey-50); }
+.prose .combo-list li.is-active { background: var(--c-grey-100); outline: 2px solid var(--c-black); outline-offset: -2px; }
+.prose .combo-list .combo-empty { color: var(--c-grey-600); cursor: default; }
+.prose .combo-list .combo-empty:hover { background: transparent; }
+/* photos: one picker and the list of chosen files */
+.prose input[type=file] { padding: 6px; cursor: pointer; font-size: var(--fs-small); }
+.prose input[type=file]::file-selector-button { margin-right: var(--sp-3); min-height: 32px; padding: 0 16px; border: 1.5px solid var(--c-black); border-radius: var(--radius); background: transparent; color: var(--c-black); font: inherit; font-weight: 600; cursor: pointer; transition: background var(--t), color var(--t); }
+.prose input[type=file]:hover::file-selector-button { background: var(--c-black); color: var(--c-white); }
+.prose .file-list { list-style: none; padding: 0; margin: var(--sp-1) 0 0; display: grid; gap: var(--sp-2); }
+.prose .file-list[hidden] { display: none; }
+.prose .file-list li { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-3); padding: 2px 2px 2px 14px; border: 1px solid var(--c-grey-200); border-radius: var(--radius-lg); font-size: var(--fs-small); line-height: 1.4; transition: border-color var(--t); }
+.prose .file-list li::before { content: none; }
+.prose .file-list li:hover { border-color: var(--c-grey-400); }
+.file-list li > .icon { width: 20px; height: 20px; color: var(--c-gold); }
+.file-name { font-weight: 600; overflow-wrap: anywhere; }
+.file-size { color: var(--c-grey-600); white-space: nowrap; }
+/* who receives the answers (above the send button) and the restored-draft note */
+.prose .form-privacy { margin: 0; font-size: var(--fs-small); line-height: 1.5; color: var(--c-grey-600); }
+.form-draft { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-small); color: var(--c-grey-600); }
+.form-draft .icon { width: 20px; height: 20px; color: var(--c-gold); }
+@media (prefers-reduced-motion: reduce) {
+  .combo-toggle, .combo-toggle .icon, .prose .combo-list li, .prose .file-list li, .prose input[type=file]::file-selector-button { transition: none; }
+}

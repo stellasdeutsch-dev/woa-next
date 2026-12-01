@@ -3,6 +3,7 @@ import StoryCard from '../StoryCard.astro';
 import { prose, b, fmtDate, url, ORIGIN, imgOk, vt, imgSize, srcset } from '../../lib/site';
 import { crumbsFor, type Story } from '../../lib/data';
 import { langOf, L, t, fmtDateL, navLabel } from '../../lib/i18n';
+import { nextStep } from '../../lib/news-archive';
 interface Props { story: Story; related: Story[]; kind: 'News' | 'Best Practice'; listHref: string; prev?: Story; next?: Story }
 const { story, related, kind, prev, next } = Astro.props;
 const lang = langOf(Astro.url.pathname); const tr = t(lang);
@@ -14,6 +15,8 @@ const img = imgOk(story.img) ? b(story.img) : '';
 const shareUrl = encodeURIComponent(new URL(url(story.path), Astro.site).href);
 const shareText = encodeURIComponent(story.title);
 const crumbs = crumbsFor(story, lang);
+// one next step under the story, by its topic or country (src/lib/news-archive.ts)
+const step = nextStep(story, lang, kind === 'News' ? 'news' : 'bp');
 ---
 <article class="article">
   <header class="container art-head">
@@ -24,17 +27,19 @@ const crumbs = crumbsFor(story, lang);
     <h1>{story.title}</h1>
     <div class="art-meta">
       {story.date && <p class="card-meta art-date"><svg class="icon"><use href="#i-calendar" /></svg><time datetime={story.date}>{fmtDateL(story.date, lang)}</time></p>}
-      <div class="share" aria-label={tr.share}>
-        <a class="icon-btn" href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareText}`} target="_blank" rel="noopener" aria-label="X"><svg class="icon"><use href="#i-x" /></svg></a>
-        <a class="icon-btn" href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`} target="_blank" rel="noopener" aria-label="Facebook"><svg class="icon"><use href="#i-facebook" /></svg></a>
-        <a class="icon-btn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`} target="_blank" rel="noopener" aria-label="LinkedIn"><svg class="icon"><use href="#i-linkedin" /></svg></a>
+      <div class="share" role="group" aria-label={tr.share}>
+        <a class="icon-btn" href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareText}`} target="_blank" rel="noopener" aria-label={`X – ${tr.share}${tr.newTab ? ` ${tr.newTab}` : ''}`}><svg class="icon"><use href="#i-x" /></svg></a>
+        <a class="icon-btn" href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`} target="_blank" rel="noopener" aria-label={`Facebook – ${tr.share}${tr.newTab ? ` ${tr.newTab}` : ''}`}><svg class="icon"><use href="#i-facebook" /></svg></a>
+        <a class="icon-btn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`} target="_blank" rel="noopener" aria-label={`LinkedIn – ${tr.share}${tr.newTab ? ` ${tr.newTab}` : ''}`}><svg class="icon"><use href="#i-linkedin" /></svg></a>
+        <a class="icon-btn" href={`https://wa.me/?text=${shareText}%20${shareUrl}`} target="_blank" rel="noopener" aria-label={`WhatsApp – ${tr.share}${tr.newTab ? ` ${tr.newTab}` : ''}`}><svg class="icon"><use href="#i-whatsapp" /></svg></a>
         <button class="icon-btn" type="button" data-copy-link aria-label={tr.copyLink}><svg class="icon"><use href="#i-link" /></svg></button>
       </div>
     </div>
   </header>
-  {img && <figure class="container art-figure"><img src={img} srcset={srcset(story.img)} sizes="(min-width: 1008px) 960px, 100vw" width={imgSize(story.img)?.w} height={imgSize(story.img)?.h} alt="" fetchpriority="high" style={vt(story.path)} /></figure>}
+  {img && <figure class="container art-figure"><img src={img} srcset={srcset(story.img)} sizes="(min-width: 1008px) 960px, 100vw" width={imgSize(story.img)?.w} height={imgSize(story.img)?.h} alt={story.title} fetchpriority="high" style={vt(story.path)} /></figure>}
   <div class="container art-body">
     <div class="prose" set:html={html} />
+    {step && <p class="art-next"><a class="next-step" href={url(L(step.href, lang))}>{step.flag ? <img class="next-step-flag" src={step.flag.src} width={step.flag.w} height={step.flag.h} alt="" /> : <svg class="icon"><use href={`#i-${step.icon}`} /></svg>}<span>{step.label}</span><svg class="icon icon-arrow"><use href="#i-arrow" /></svg></a></p>}
   </div>
   {(prev || next) && (
     <nav class="container art-pn" aria-label={kind}>

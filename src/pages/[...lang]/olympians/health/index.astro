@@ -31,7 +31,7 @@ const kids = $.root().children().toArray(); const ulIdx = kids.findIndex(e => (e
 const rest = kids.slice(ulIdx >= 0 ? ulIdx + 1 : 3).map(e => $.html(e)).join('');
 const { html: restHtml } = prose(rest, { lang });
 ---
-<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: navLabel('/olympians/', 'Olympians', lang), href: '/olympians/' }, { label: 'Health' }]}>
   <PageHero title={p.title} crumbs={[{ label: navLabel('/olympians/', 'Olympians', lang), href: '/olympians/' }, { label: 'Health' }]} bg={b(p.bg)} />
   <section class="section">
     <div class="container">

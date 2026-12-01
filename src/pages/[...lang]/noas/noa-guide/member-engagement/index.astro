@@ -55,7 +55,7 @@ const freqWords = ['daily', 'weekly', 'monthly', 'quarterly'];
 const bodyHrefs = new Set($('a').toArray().map(a => $(a).attr('href')));
 const extraDocs = p.downloads.filter(d => !bodyHrefs.has(b(d.href))).map(d => ({ text: d.label, links: [{ href: b(d.href), text: d.label }] }));
 ---
-<Base title={p.title} origPath={p.orig} image={b(p.bg)} description={p.desc || undefined}>
+<Base title={p.title} origPath={p.orig} image={b(p.bg)} description={p.desc || undefined} crumbs={crumbsFor(p, lang)}>
   <PageHero title={p.title} crumbs={crumbsFor(p, lang)} bg={b(p.bg)} />
   <Tabs tabs={tabs} current={BASE + p.path} />
 

@@ -3,6 +3,7 @@ import * as cheerio from 'cheerio';
 import PageHero from '../PageHero.astro';
 import Tabs from '../Tabs.astro';
 import Docs from '../Docs.astro';
+import GuideDownloads from '../GuideDownloads.astro';
 import { prose, b, BASE, textOf } from '../../lib/site';
 import { guideVisual, bestPractices } from '../../lib/guide-visual';
 import { dataFor } from '../../lib/data';
@@ -91,6 +92,7 @@ const ext = (h: string) => (h.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toUpperC
         </ul>
       )}
       <div class="prose" lang={textLang} set:html={html} />
+      {guide && guide[1] === '' && <GuideDownloads />}
     </div>
     {hasAside && (
       <aside class="aside">
@@ -110,7 +112,7 @@ const ext = (h: string) => (h.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toUpperC
 {(prevTab || nextTab) && (
   <section class="section-tight vb-pager-wrap">
     <div class="container">
-      <nav class="vb-pager" aria-label={t(lang).section}>
+      <nav class="vb-pager" aria-label={t(lang).pager || t(lang).section}>
         {prevTab ? <a class="prev vb-link" href={b(prevTab.href)}><svg class="icon"><use href="#i-arrow-left" /></svg>{prevTab.label}</a> : <span />}
         {nextTab && <a class="next vb-link" href={b(nextTab.href)}>{nextTab.label}<svg class="icon"><use href="#i-arrow" /></svg></a>}
       </nav>

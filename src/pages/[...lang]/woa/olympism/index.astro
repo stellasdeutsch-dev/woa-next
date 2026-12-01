@@ -43,7 +43,7 @@ const CHARTER = { en: 'Olympic Charter', fr: 'Charte Olympique', es: 'Carta Olí
 const PRINCIPLE_ICON: Record<string, string> = { 'Non-Discrimination': 'equal', Sustainability: 'leaf', Humanism: 'humanism', Universality: 'globe', Solidarity: 'solidarity', 'Alliance between sport, education and culture': 'alliance' };
 const ext = (h: string) => (h.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toUpperCase();
 ---
-<Base title={p.title} origPath={p.orig} image={b(p.bg)} description={p.desc || undefined}>
+<Base title={p.title} origPath={p.orig} image={b(p.bg)} description={p.desc || undefined} crumbs={crumbsFor(p, lang)}>
   <PageHero title={p.title} crumbs={crumbsFor(p, lang)} bg={b(p.bg)} />
 
   <section class="section-tight bg-grey">

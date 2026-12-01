@@ -35,7 +35,7 @@ const acts = ACTS.map(h => ({ href: h, label: tab(h)?.label ?? page(h).title, im
 const air = page('/airbnb-festival/');
 acts.push({ href: '/airbnb-festival/', label: air.title, img: b(air.bg), icon: 'house' });
 ---
-<Base title={p.title} origPath={p.orig} image={b(p.bg)} description={p.desc || undefined}>
+<Base title={p.title} origPath={p.orig} image={b(p.bg)} description={p.desc || undefined} crumbs={crumbsFor(p, lang)}>
   <PageHero title={p.title} crumbs={crumbsFor(p, lang)} bg={b('{{BASE}}/backgrounds/82.webp')} compact />
   <Tabs tabs={p.tabs} current={BASE + p.path} />
 

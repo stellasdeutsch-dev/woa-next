@@ -2,7 +2,8 @@ import * as cheerio from 'cheerio';
 import { timelineVisual, agendaVisual } from './visual-extra';
 import { visualize, foldLongRuns } from './visual';
 import fs from 'node:fs';
-import { type Lang, t as uiFor } from './i18n';
+import { type Lang, t as uiFor, ALL_LANGS } from './i18n';
+import { dataFor } from './data';
 
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const url = (p: string) => (/^(https?:|mailto:|tel:|#)/.test(p) ? p : BASE + (p.startsWith('/') ? p : '/' + p));
@@ -45,23 +46,103 @@ export type Toc = { id: string; text: string }[];
 // short personal fields (names, email, phone, dates) two in a row, checkboxes as one group. Text inside the form stays full width.
 const HALF = /name|first|last|e-?mail|phone|tel|date/i;
 const NOT_HALF = /position|organi[sz]|venue|title|project|company|user/i;
-export function tidyFormHtml(html: string) { const $ = cheerio.load(`<div id="r">${html}</div>`, null, false); tidyForms($, $('#r')); return $('#r').html()!; }
+export function tidyFormHtml(html: string, lang: Lang = 'en') { const $ = cheerio.load(`<div id="r">${html}</div>`, null, false); tidyForms($, $('#r'), lang); return $('#r').html()!; }
 const plainText = (t: string) => t.replace(/\s+/g, ' ').replace(/[:*\s]+$/, '').trim();
-function tidyForms($: cheerio.CheerioAPI, r: cheerio.Cheerio<any>) {
+const htmlText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// fields whose own label already says they are optional ("Optionally, explain…") get no extra "(optional)"
+const SAYS_OPTIONAL = /^\s*(optionally|optional|facultati|en option|optionnel|opcional)/i;
+// hidden fields of the imported forms that people must not fill in (anti-spam traps of the original site)
+const TRAP_NAME = /^(control|management|captcha)$/i;
+// autocomplete and keyboard by field name or label (WCAG 1.3.5); "tel" accepts any format, so international numbers fit
+const AUTOFILL: [RegExp, string, string?][] = [
+  [/first.?name|given|pr[ée]nom/i, 'given-name'],
+  [/last.?name|surname|nom de famille|apellido/i, 'family-name'],
+  [/^(your.?name|name|nom|nombre)$/i, 'name'],
+  [/e-?mail|courriel|correo/i, 'email', 'email'],
+  [/phone|t[ée]l[ée]phone|tel[ée]fono/i, 'tel', 'tel'],
+  [/^(organi[sz]ation|organisation|organización|company.?name)$/i, 'organization'],
+];
+function tidyForms($: cheerio.CheerioAPI, r: cheerio.Cheerio<any>, lang: Lang = 'en') {
   const ids = new Set<string>(r.find('[id]').map((_, e) => $(e).attr('id')).get());
+  const uniq = (base: string) => { let id = base; for (let k = 2; ids.has(id); k++) id = `${base}-${k}`; ids.add(id); return id; };
+  // service texts for the page script (messages, "(optional)", day / month / year…), in the page language
+  const ui = uiFor(lang) as unknown as Record<string, string>;
+  const formText = Object.fromEntries(Object.entries(ui).filter(([k]) => k.startsWith('form')));
+  const privacyHref = url(lang === 'en' ? '/privacy-policy/' : `/${lang}/privacy-policy/`);
   r.find('form').each((_, f) => {
     const $f = $(f);
-    // the browser checks required fields before sending (the original OLY form switched this off)
-    $f.removeAttr('novalidate');
+    // the page script checks the answers and shows its own messages (GOV.UK error summary) instead of the browser's bubbles
+    $f.attr('novalidate', '').attr('data-msg', JSON.stringify(formText));
+    // an imported anti-spam field ("Leave this field empty", "Control", "Management") is hidden from view, keyboard and screen readers, at the end of the form
+    $f.find('label').filter((_, l) => /leave this field empty/i.test($(l).text())).each((_, l) => {
+      const $l = $(l); const $i = $f.find(`[id="${$l.attr('for') || ''}"]`).first();
+      const hp = $('<div class="hp-field" aria-hidden="true"></div>');
+      $f.append(hp); hp.append($l); if ($i.length) hp.append($i.attr('tabindex', '-1').attr('autocomplete', 'off'));
+    });
+    $f.find('input[type=text], input:not([type])').filter((_, i) => TRAP_NAME.test($(i).attr('name') || '') && !$(i).closest('.hp-field').length).each((_, i) => {
+      const $i = $(i); let lab = $i.prev(); while (lab.is('br')) lab = lab.prev();
+      const hp = $('<div class="hp-field" aria-hidden="true"></div>');
+      $f.append(hp); if (lab.is('label') && !lab.find('input,select,textarea').length) hp.append(lab); hp.append($i.attr('tabindex', '-1').attr('autocomplete', 'off'));
+    });
     $f.find('input').filter((_, i) => /e-?mail/i.test($(i).attr('name') || '') && /^(text|)$/.test($(i).attr('type') || '')).attr('type', 'email');
     // a group of checkboxes with "required" on its first box only would demand that box; the page script checks "at least one" instead
     const groups = new Map<string, any[]>();
     $f.find('input[type=checkbox][name]').each((_, c) => { const n = $(c).attr('name')!; groups.set(n, [...(groups.get(n) || []), c]); });
     for (const [, boxes] of groups) if (boxes.length > 1 && boxes.some(b => $(b).attr('required') !== undefined)) { boxes.forEach(b => $(b).removeAttr('required')); $(boxes[0]).attr('data-group-required', ''); }
-    // a form with nothing required (Contact) still needs a way to answer: its email field and message are required
-    if (!$f.find('[required]').length) { $f.find('input[type=email]').first().attr('required', ''); $f.find('textarea').first().attr('required', ''); }
+    // a form with nothing required (Contact) still needs a way to answer: its email field and its only message box are required
+    if (!$f.find('[required]').length) { $f.find('input[type=email]').first().attr('required', ''); const ta = $f.find('textarea'); if (ta.length === 1) ta.attr('required', ''); }
+    // date of birth: three short boxes (day, month, year) instead of three lists, same names for the server (GOV.UK date input)
+    $f.find('select[name="DoB_Day"]').each((_, d) => {
+      const ul = $(d).closest('ul'); if (!ul.length) return;
+      let lab = ul.prev(); while (lab.is('br')) lab = lab.prev();
+      if (!lab.is('label')) return;
+      const req = ul.find('select[required]').length > 0 ? ' required' : '';
+      const id = uniq('f-dob');
+      const fs = $(`<fieldset class="field field-date" data-date aria-describedby="${id}-hint"></fieldset>`);
+      fs.append($('<legend></legend>').html(lab.html() || ''));
+      fs.append(`<p class="field-hint" id="${id}-hint">${htmlText(ui.formDobHint)}</p>`);
+      const row = $('<div class="date-input"></div>');
+      ([['DoB_Day', ui.formDay, 'bday-day', 'day'], ['DoB_Month', ui.formMonth, 'bday-month', 'month'], ['DoB_Year', ui.formYear, 'bday-year', 'year']] as const).forEach(([name, label, ac, part]) => {
+        row.append(`<div class="date-part date-${part}"><label for="${id}-${part}">${htmlText(label)}</label><input type="text" id="${id}-${part}" name="${name}" inputmode="numeric" autocomplete="${ac}" spellcheck="false"${req}></div>`);
+      });
+      fs.append(row);
+      lab.before(fs); lab.remove(); ul.remove();
+    });
+    // photos: one picker for several files instead of Photo1..Photo4; the page script sends them as Photo1..Photo4 again
+    const photos = $f.find('input[type=file]').filter((_, i) => /^photo\d+$/i.test($(i).attr('name') || ''));
+    if (photos.length) {
+      const first = photos.first();
+      const prefix = String(first.attr('name')).replace(/\d+$/, '');
+      const req = photos.toArray().some(p => $(p).attr('required') !== undefined);
+      photos.slice(1).remove();
+      first.removeAttr('name').attr('id', first.attr('id') || uniq('f-photos')).attr('multiple', '').attr('accept', 'image/jpeg,image/png').attr('data-files', prefix)
+        .attr('data-max', '4').attr('data-max-size', String(5 * 1024 * 1024));
+      if (req) first.attr('required', '');
+    }
+    // groups of radios / checkboxes with their question -> fieldset with the question as legend
+    const choice = new Map<string, any[]>();
+    $f.find('input[type=checkbox][name], input[type=radio][name]').each((_, c) => { const n = $(c).attr('name')!; choice.set(n, [...(choice.get(n) || []), c]); });
+    for (const [, inputs] of choice) {
+      if (inputs.length < 2) continue;
+      const labels = inputs.map(i => $(i).closest('label'));
+      if (labels.some(l => !l.length)) continue;
+      const ul = labels[0].closest('ul');
+      const inUl = ul.length > 0 && labels.every(l => l.closest('ul').is(ul));
+      if (!inUl && !labels.every(l => l.parent().is(labels[0].parent()))) continue;
+      let q = (inUl ? ul : labels[0]).prev(); while (q.is('br')) q = q.prev();
+      if (!q.is('label') || q.find('input,select,textarea').length) continue;
+      const fs = $('<fieldset class="field field-choice"></fieldset>');
+      fs.append($('<legend></legend>').html(q.html() || ''));
+      q.before(fs); q.remove();
+      if (inUl) fs.append(ul.addClass('choice-list'));
+      else { const box = $('<div class="choice-list"></div>'); labels.forEach(l => box.append(l)); fs.append(box); }
+      // an "Other…" box right after the group belongs to it
+      let nx = fs.next(); while (nx.is('br')) nx = nx.next();
+      if (nx.is('input[type=text]') && !nx.attr('id')) fs.append(nx);
+    }
     $f.find('label').each((_, l) => {
       const $l = $(l);
+      if ($l.closest('.hp-field, .field-date').length) return;
       if ($l.find('input,select,textarea').length) { $l.addClass('field-check'); return; }
       let next = $l.next();
       while (next.is('br')) { const n = next.next(); next.remove(); next = n; }
@@ -88,13 +169,50 @@ function tidyForms($: cheerio.CheerioAPI, r: cheerio.Cheerio<any>) {
       const name = $c.attr('placeholder') || plainText(prevLabel);
       if (name) $c.attr('aria-label', name);
     });
+    // autocomplete and the right keyboard: names, email, phone (any format), organisation, country
+    $f.find('input, select').each((_, c) => {
+      const $c = $(c); const type = $c.attr('type') || 'text';
+      if ($c.closest('.hp-field').length || ['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'date'].includes(type) || $c.closest('.field-date').length) return;
+      const ac = $c.attr('autocomplete');
+      if ($c.is('select')) { if (!ac && ($c.find('option').length > 30 || /country/i.test($c.attr('name') || ''))) $c.attr('autocomplete', 'country-name'); return; }
+      const id = $c.attr('id');
+      const labEl = id ? $f.find(`label[for="${id}"]`).first().clone() : null;
+      labEl?.find('em, i').remove();
+      const label = labEl ? plainText(labEl.text()) : '';
+      const name = $c.attr('name') || '';
+      const hit = AUTOFILL.find(([re]) => re.test(name)) || AUTOFILL.find(([re]) => re.test(label));
+      if (!hit) return;
+      const [, token, kind] = hit;
+      if (!ac || ac === 'tel-national') $c.attr('autocomplete', token);
+      if (kind && /^(text|)$/.test($c.attr('type') || '')) $c.attr('type', kind);
+    });
+    // required vs optional, one rule for every form (GOV.UK): only optional questions say "(optional)"; consent boxes stay as they are
+    $f.find('.field, .field-date, .field-choice').each((_, q) => {
+      const $q = $(q);
+      if ($q.closest('.hp-field').length || $q.parents('.field').length) return;
+      const ctrls = $q.find('input, select, textarea').not('[type=hidden]');
+      if (!ctrls.length || ctrls.filter('[required], [data-group-required]').length) return;
+      const lab = $q.is('fieldset') ? $q.children('legend').first() : $q.children('label').first();
+      if (!lab.length || SAYS_OPTIONAL.test(lab.text())) return;
+      const mark = $(`<span class="optional">${htmlText(ui.formOptional)}</span>`);
+      const hint = lab.children('em, i').first();
+      if (hint.length) { hint.before(mark); mark.after(' '); } else lab.append(' ', mark);
+    });
+    // who receives the answers, with a link to the privacy policy: one line above the send button
+    const send = $f.find('button[type=submit], button:not([type]), input[type=submit]').last();
+    if (send.length && ui.formPrivacy) {
+      const [before, after = ''] = ui.formPrivacy.split('{link}');
+      send.before(`<p class="form-privacy">${htmlText(before)}<a href="${privacyHref}">${htmlText(ui.privacy)}</a>${htmlText(after)}</p>`);
+    }
+    // long forms keep a draft in the browser tab (page script)
+    if ($f.find('input, select, textarea').not('[type=hidden], [type=submit], [type=button], [type=checkbox], [type=radio], .hp-field *').length > 12) $f.attr('data-draft', '');
     // runs of fields, checkboxes and the button (directly in the form or in a fieldset) -> one grid
     $f.find('fieldset').add($f).each((_, box) => {
       const kids = $(box).children().toArray();
       let grid: any = null;
       for (const k of kids) {
         const $k = $(k);
-        const inGrid = $k.is('.field, .field-check, button, input[type=submit]') || ($k.is('ul') && $k.find('.field').length > 0);
+        const inGrid = $k.is('.field, .field-check, .form-privacy, button, input[type=submit]') || ($k.is('ul') && $k.find('.field').length > 0);
         if (!inGrid) { grid = null; continue; }
         if (!grid) { grid = $('<div class="form-grid"></div>'); $k.before(grid); }
         grid.append($k);
@@ -120,6 +238,90 @@ export function fixLinks($: cheerio.CheerioAPI, r: cheerio.Cheerio<any>) {
     h = h.replace(/^[\s"'“”‘’]+/, '').replace(/\/library\/noa_guide\/noa_start_up_guide\.pdf$/, '/library/noa_guide/noa_start_up_guide_en.pdf');
     $a.attr('href', h);
     if ($a.attr('target') === '_blank' && !/noopener/.test($a.attr('rel') || '')) $a.attr('rel', (($a.attr('rel') || '') + ' noopener').trim());
+  });
+}
+
+// ---------- Accessibility (next): link names ----------
+// Links from the original text that say only "here" / "ici" / "aquí", or show only a picture, get a name screen readers can use:
+// the title of the page they open, the row of the table they sit in, the document's file name, the nearest heading, or the website.
+// The visible words stay exactly as in the source; the extra words are visually hidden (and kept out of the search index).
+const VAGUE = /^(click here|here|ici|cliquez ici|cliquer ici|clique ici|aqu[ií]|(haga |haz )?(click|clic|clik) aqu[ií]|pinche aqu[ií]|view|afficher|voir|ver|read more|lire la suite|leer m[aá]s|lee m[aá]s|learn more|en savoir plus|ver m[aá]s|more|plus|m[aá]s)$/i;
+const DOC_FILE = /\.(pdf|docx?|xlsx?|pptx?|zip|jpe?g|png|gif|webp)$/i;
+let titleMap: Map<string, string> | null = null;
+const titles = () => {
+  if (titleMap) return titleMap;
+  const m = new Map<string, string>();
+  const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+  for (const l of ALL_LANGS) {
+    m.set(l === 'en' ? '/' : `/${l}/`, uiFor(l).org);
+    for (const n of navFor(l)) { m.set(n.href, n.label); for (const c of n.children || []) m.set(c.href, c.label); }
+    const d = dataFor(l);
+    for (const x of [...d.pages, ...d.news, ...d.practices]) if (x.title && !/^(news|nouvelles|noticias)$/i.test(x.title.trim())) m.set(x.path, clean(x.title));
+  }
+  for (const l of ALL_LANGS) for (const r of dataFor(l).redirects) if (!m.has(r.from) && m.has(r.to)) m.set(r.from, m.get(r.to)!);
+  return (titleMap = m);
+};
+// "/woa-next/fr/news/12/x/#top" -> title of that page on this site, if it is one of ours
+export const pageTitleOf = (href: string) => {
+  let p = href.replace(/[?#].*$/, '');
+  if (/^https?:\/\/(www\.)?olympians\.org\//i.test(p)) p = p.replace(/^https?:\/\/(www\.)?olympians\.org/i, '');
+  if (!p.startsWith('/')) return undefined;
+  if (BASE && (p === BASE || p.startsWith(BASE + '/'))) p = p.slice(BASE.length) || '/';
+  if (DOC_FILE.test(p)) return undefined;
+  if (!p.endsWith('/')) p += '/';
+  return titles().get(p);
+};
+const fileLabel = (href: string) => {
+  let f = href.replace(/[?#].*$/, '').split('/').pop() || '';
+  try { f = decodeURIComponent(f); } catch {}
+  f = f.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/\.original$/i, '').replace(/[-_](l|t|s|m|lg|sm|large|small|thumb|original)$/i, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return f ? f.charAt(0).toUpperCase() + f.slice(1) : '';
+};
+const hostLabel = (href: string) => { try { return new URL(href).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const nearestHeading = ($: cheerio.CheerioAPI, el: any, root: any) => {
+  for (let cur = $(el); cur.length && !cur.is(root); cur = cur.parent()) {
+    for (const sib of cur.prevAll().toArray()) {
+      const s = $(sib);
+      const h = s.is('h1,h2,h3,h4,h5,h6') ? s : s.find('h1,h2,h3,h4,h5,h6').last();
+      const t = h.text().replace(/\s+/g, ' ').trim();
+      if (t) return t;
+    }
+  }
+  return '';
+};
+const short = (s: string) => (s.length > 100 ? s.slice(0, 100).replace(/\s+\S*$/, '') + '…' : s);
+export function nameLinks($: cheerio.CheerioAPI, r: cheerio.Cheerio<any>, lang: Lang = 'en') {
+  const ui = uiFor(lang) as Record<string, string>;
+  const newTab = ui.newTab || '(opens in a new tab)';
+  const hidden = (text: string) => $('<span class="sr-only" data-pagefind-ignore></span>').text(text);
+  const context = (a: any, imageOnly: boolean) => {
+    const $a = $(a); const href = $a.attr('href') || '';
+    const td = $a.closest('td,th');
+    const row = !imageOnly && td.length ? td.parent().children('td,th').not(td).toArray().map(c => $(c).text().replace(/\s+/g, ' ').trim()).find(Boolean) : '';
+    const file = DOC_FILE.test(href.replace(/[?#].*$/, '')) ? fileLabel(href) : '';
+    const img = imageOnly ? fileLabel($a.find('img').first().attr('src') || '') : '';
+    return short(pageTitleOf(href) || row || file || nearestHeading($, a, r) || hostLabel(href) || img || '');
+  };
+  r.find('a[href]').each((_, a) => {
+    const $a = $(a);
+    if ($a.attr('aria-label') || $a.attr('aria-labelledby') || $a.find('.sr-only').length) return;
+    const text = $a.text().replace(/\s+/g, ' ').trim();
+    const imgs = $a.find('img');
+    if (!text && imgs.length && imgs.toArray().every(i => !($(i).attr('alt') || '').trim())) {
+      const name = context(a, true);
+      if (name) $a.attr('aria-label', name);
+    } else if (text && VAGUE.test(text.replace(/[.,:;!?…]+$/, '').trim())) {
+      const ctx = context(a, false);
+      if (ctx && ctx.toLowerCase() !== text.toLowerCase()) $a.append(hidden(` – ${ctx}`));
+    }
+  });
+  // links that open a new tab say so (after the visible words, or at the end of the link's own name)
+  r.find('a[target="_blank"]').each((_, a) => {
+    const $a = $(a);
+    if ($a.find('[data-nt]').length) return;
+    const label = $a.attr('aria-label');
+    if (label) { if (!label.includes(newTab)) $a.attr('aria-label', `${label} ${newTab}`); }
+    else $a.append(hidden(` ${newTab}`).attr('data-nt', ''));
   });
 }
 
@@ -176,7 +378,7 @@ export function prose(html: string, opts: { toc?: boolean; visual?: boolean; leg
     }
     T.wrap('<div class="table"></div>');
   });
-  tidyForms($, r);
+  tidyForms($, r, opts.lang || 'en');
   if (opts.visual) visualize($, r, { legal: opts.legal, faq: opts.faq });
   if (opts.visual && !opts.legal) { timelineVisual($, r); agendaVisual($, r); }
   if (opts.visual || opts.fold) { const ui = uiFor(opts.lang || 'en'); foldLongRuns($, r, { more: ui.readMore, less: ui.showLess }); }
@@ -196,6 +398,7 @@ export function prose(html: string, opts: { toc?: boolean; visual?: boolean; leg
       $(h).addClass('lvl-' + lvl);
     });
   }
+  nameLinks($, r, opts.lang || 'en');
   // soft hyphens break Figma import & search; drop them
   return { html: r.html()!.replace(/­/g, ''), toc: opts.toc === false ? [] : toc };
 }
@@ -242,7 +445,7 @@ export const words = (s: string) => glue(s).split(/[ \t\n\r]+/).filter(Boolean).
 export const words2 = (s: string) => { const m = s.match(/^(.+?[.!?])\s+(.+)$/s); if (!m) return words(s); return words(m[1]) + ' ' + glue(m[2]).split(/[ \t\n\r]+/).filter(Boolean).map(w => `<span class="w w2">${esc(w)}</span>`).join(' '); };
 
 // Menu in a given language: labels as on olympians.org, links with the language prefix
-import { type Lang, L as Lp, navLabel as navL } from './i18n';
+import { L as Lp, navLabel as navL } from './i18n';
 export const navFor = (lang: Lang): NavItem[] => NAV.map(n => ({ ...n, label: navL(n.href, n.label, lang), href: Lp(n.href, lang), children: n.children?.map(c => ({ ...c, label: navL(c.href, c.label, lang), href: Lp(c.href, lang) })) }));
 
 // Real national flags in their own proportions (public/flags-real/<iso>.svg, from flagcdn.com;

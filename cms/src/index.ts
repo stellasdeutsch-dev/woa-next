@@ -211,9 +211,23 @@ const UI_WHERE: Record<string, string> = {
   registerOly: 'OLY registration button in the header', readMore: '"Read More" links on cards and long texts', privacy: 'Privacy policy link in the footer', copyright: 'Copyright line at the bottom of every page',
   org: 'Organisation name: logo text, footer, page titles in search results', notFound: 'Title of the page-not-found (404) page', breadcrumb: 'Name of the breadcrumb trail for screen readers',
   main: 'Name of the main menu for screen readers', footer: 'Name of the footer for screen readers', more: '"More" links in the footer and on the home page', letters: 'A–Z letter filter of the NOA directory',
-  year: 'Year filter above lists of news', pages: 'Page numbers under lists (read out by screen readers)', onPage: 'Heading of the "On this page" box on long pages', section: 'Section filter and tabs label',
+  year: 'Year filter above lists of news', topic: 'Topic filter above the news list (read out by screen readers)', country: 'Country filter above the news list (first line of the country list)', pages: 'Page numbers under lists (read out by screen readers)', onPage: 'Heading of the "On this page" box on long pages', section: 'Section filter and tabs label',
   playVideo: 'Play button on videos', showLess: 'Button that folds a long text back after "Read More"', formSent: 'Message after a form has been sent', formFailed: 'Message when a form could not be sent',
   formOriginal: 'Link to the olympians.org form, shown when sending fails', formGroup: 'Error under a group of tick boxes when none is ticked',
+  newTab: 'Hidden note read out by screen readers after links that open a new tab', results: 'Search window: number of results read out by screen readers ({n} is the number)',
+  result1: 'Search window: one result found (read out by screen readers)', subMenu: 'Hidden name of the arrow button that opens a menu section ({label} is the section)',
+  pager: 'Name of the previous/next page links under a page (read out by screen readers)', notFoundText: 'Sentence under the title of the page-not-found (404) page',
+  // forms: "(optional)", the error summary and the messages under fields ({label} is the question, {name} a file name, {n} {min} {max} numbers)
+  formOptional: 'Added after the question of an optional field', formErrorTitle: 'Heading of the error box at the top of a form', formErrorPrefix: 'Word before every error message (read out by screen readers) and in the tab title',
+  formFill: 'Error: an empty required field ({label})', formAnswer: 'Error: an empty required question that ends with "?" ({label})', formSelect: 'Error: no option chosen in a list ({label})',
+  formFirstName: 'Error: empty first name', formLastName: 'Error: empty last name', formName: 'Error: empty name', formEmail: 'Error: empty email address', formEmailFormat: 'Error: email address in a wrong format',
+  formPhone: 'Error: empty phone number', formCountry: 'Error: no country chosen', formCheck: 'Error: a required tick box (consent) not ticked ({label} is the start of its sentence)', formRadio: 'Error: no answer chosen among round buttons', formDate: 'Error: a date that does not exist',
+  formDob: 'Error: empty date of birth', formDobPart: 'Error: day, month or year of the birth date missing', formDobReal: 'Error: a birth date that does not exist', formDobYear: 'Error: birth year out of range ({min}, {max})',
+  formDobHint: 'Example under "Date of birth"', formDay: 'Label of the day box', formMonth: 'Label of the month box', formYear: 'Label of the year box',
+  formShowList: 'Hidden name of the arrow button that opens the country list', formResults: 'Country list: number of matches read out by screen readers ({n})',
+  formFileRemove: 'Hidden name of the button that removes a chosen photo ({name})', formFileType: 'Error: a photo that is not JPEG or PNG ({name})', formFileSize: 'Error: a photo over 5 MB ({name})',
+  formFileCount: 'Error: more photos than allowed ({max})', formFileMissing: 'Error: no photo chosen', formMB: 'Unit after photo sizes', formDraft: 'Note at the top of a long form when earlier answers are restored',
+  formPrivacy: 'Line above the send button of every form ({link} is the privacy policy link, its text is "privacy")',
 };
 
 async function ensureLocales(strapi: Core.Strapi) {

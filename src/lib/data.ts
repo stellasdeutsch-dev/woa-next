@@ -12,6 +12,7 @@ const pagesFr = lf('pages', 'fr', pagesRaw), newsFr = lf('news', 'fr', newsRaw),
 const pagesEs = lf('pages', 'es', pagesRaw), newsEs = lf('news', 'es', newsRaw), practicesEs = lf('practices', 'es', practicesRaw), noasEs = lf('noas', 'es', noasRaw), redirectsEs = lf('redirects', 'es', redirectsRaw), leadershipEs = lf('leadership', 'es', leadershipRaw);
 const xlangRaw = XL_FILES['../data/xlang.json'] ?? { fr: {}, es: {} };
 import { type Lang, L, stripLang, navLabel } from './i18n';
+import { countryMatchers, countriesOf } from './taxonomy';
 
 export type Page = { path: string; orig: string; title: string; section: string; date: string | null; bg: string | null; tabs: { label: string; href: string; selected: boolean }[]; body: string; side: string; downloads: { label: string; href: string }[]; related: string[]; desc: string };
 export type Story = Page & { id?: number; slug?: string; img: string | null; excerpt: string };
@@ -54,6 +55,9 @@ export function altPath(path: string, from: Lang, to: Lang): string {
     if (!story && /^\/(fr|es)\/best-practices\/(?!page\/|year\/|submissions\/)[^/]+\/$/.test(path)) return L('/best-practices/', to);
     en = story ?? stripLang(path);
   }
+  // news by topic / country: page 2+ -> the first page of that list; a country no story names in that language -> the news list
+  const arch = en.match(/^\/news\/(topic|country)\/([a-z-]+)\/(page\/\d+\/)?$/);
+  if (arch) return L(arch[1] === 'country' && !newsCountryCodes(to).has(arch[2]) ? '/news/' : `/news/${arch[1]}/${arch[2]}/`, to);
   if (to === 'en') return en;
   const story = EN_TO[to].get(en);
   if (story) return story;
@@ -67,6 +71,13 @@ export function altPath(path: string, from: Lang, to: Lang): string {
   if (/^\/best-practices\/(?!page\/|year\/|submissions\/)[^/]+\/$/.test(en)) return L('/best-practices/', to);
   return L(en, to);
 }
+
+// countries named in the news of one language (same matching as src/lib/news-archive.ts)
+const COUNTRY_CODES = new Map<Lang, Set<string>>();
+const newsCountryCodes = (lang: Lang) => {
+  if (!COUNTRY_CODES.has(lang)) { const m = countryMatchers(DATA[lang].noas, lang); COUNTRY_CODES.set(lang, new Set(DATA[lang].news.flatMap(s => countriesOf(s, m)))); }
+  return COUNTRY_CODES.get(lang)!;
+};
 
 const SECTIONS: Record<string, { label: string; href: string }[]> = {
   woa: [{ label: 'WOA', href: '/woa/' }],

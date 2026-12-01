@@ -1,22 +1,35 @@
 ---
 import Base from '../layouts/Base.astro';
-import { url, NAV } from '../lib/site';
+import { url, navFor } from '../lib/site';
+import { t, L, LANGS } from '../lib/i18n';
+// one 404 page for the whole site (GitHub Pages serves it for every missing address): the same message and links in each language
+const blocks = LANGS.map(l => ({ l, tr: t(l) as ReturnType<typeof t> & { notFoundText?: string }, nav: navFor(l) }));
 ---
-<Base title="Page not found" noindex search={false}>
+<Base title={t('en').notFound} noindex search={false}>
   <section class="section" data-notfound>
     <div class="container nf">
-      <h1>Page not found</h1>
-      <div class="nf-actions">
-        <a class="btn" href={url('/')}>Home<svg class="icon icon-arrow"><use href="#i-arrow" /></svg></a>
-        <button class="btn btn-outline" type="button" data-open-search><svg class="icon"><use href="#i-search" /></svg>Search</button>
-      </div>
-      <ul class="nf-links">{NAV.map(n => <li><a class="link-arrow" href={url(n.href)}>{n.label}<svg class="icon"><use href="#i-arrow" /></svg></a></li>)}</ul>
+      {blocks.map(({ l, tr, nav }, i) => (
+        <div class="nf-block" lang={l}>
+          {i === 0 ? <h1>{tr.notFound}</h1> : <h2 class="nf-title">{tr.notFound}</h2>}
+          {tr.notFoundText && <p class="nf-text">{tr.notFoundText}</p>}
+          <div class="nf-actions">
+            <a class="btn" href={url(L('/', l))}>{tr.home}<svg class="icon icon-arrow"><use href="#i-arrow" /></svg></a>
+            <button class="btn btn-outline" type="button" data-open-search><svg class="icon"><use href="#i-search" /></svg>{tr.search}</button>
+          </div>
+          <ul class="nf-links">{nav.map(n => <li><a class="link-arrow" href={url(n.href)}>{n.label}<svg class="icon"><use href="#i-arrow" /></svg></a></li>)}</ul>
+        </div>
+      ))}
     </div>
   </section>
 </Base>
 <style>
-  .nf { display: grid; gap: var(--sp-6); justify-items: start; }
-  .nf h1 { font-size: var(--fs-h1); }
+  .nf { display: grid; gap: var(--sp-7); grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1024px) { .nf { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); } }
+  .nf-block { display: grid; gap: var(--sp-5); align-content: start; justify-items: start; min-width: 0; }
+  .nf-block + .nf-block { padding-top: var(--sp-7); border-top: 1px solid var(--c-grey-200); }
+  @media (min-width: 1024px) { .nf-block + .nf-block { padding-top: 0; border-top: 0; } }
+  .nf h1, .nf .nf-title { font-size: var(--fs-h2); line-height: 1.15; hyphens: auto; overflow-wrap: break-word; }
+  .nf-text { margin: 0; color: var(--c-grey-700); }
   .nf-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
-  .nf-links { list-style: none; margin: var(--sp-5) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); }
+  .nf-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
 </style>

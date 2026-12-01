@@ -1,29 +1,62 @@
 ---
 import PageHero from '../PageHero.astro';
 import StoryCard from '../StoryCard.astro';
-import { url } from '../../lib/site';
+import { url, realFlag } from '../../lib/site';
 import type { Story } from '../../lib/data';
 import { langOf, L, t } from '../../lib/i18n';
 import { storyFlags } from '../../lib/countries';
-interface Props { title: string; base: string; all: Story[]; items: Story[]; page?: number; pages?: number; year?: string; bg?: string; intro?: any }
-const { title, all, items, page = 1, pages = 1, year, bg } = Astro.props;
+import { newsTopics, newsCountries, topicLabel, countryName } from '../../lib/news-archive';
+// topic / country: the archive pages /news/topic/<key>/ and /news/country/<code>/ (src/lib/news-archive.ts)
+interface Props { title: string; base: string; all: Story[]; items: Story[]; page?: number; pages?: number; year?: string; bg?: string; intro?: any; topic?: string; country?: string }
+const { title, all, items, page = 1, pages = 1, year, bg, topic, country } = Astro.props;
 const lang = langOf(Astro.url.pathname); const tr = t(lang);
 const base = L(Astro.props.base, lang);
 const years = [...new Set(all.map(s => s.date!.slice(0, 4)))].sort().reverse();
 const [first, ...rest] = items;
-const pageHref = (n: number) => url(n === 1 ? base : `${base}page/${n}/`);
+// News: topic chips with counts and a country list next to the year pills
+const isNews = Astro.props.base === '/news/';
+const topics = isNews ? newsTopics(lang) : [];
+const countries = isNews ? newsCountries(lang) : [];
+const sub = topic ? topicLabel(topic as any, lang) : country ? countryName(country, lang) : undefined;
+const listBase = topic ? `${base}topic/${topic}/` : country ? `${base}country/${country}/` : base;
+const pageHref = (n: number) => url(n === 1 ? listBase : `${listBase}page/${n}/`);
 // Best Practices: a flag for the country each practice names, and a bar per year that opens that year
 const isBP = Astro.props.base === '/best-practices/';
 const flagsOf = (s: Story) => (isBP ? storyFlags(s, lang) : []);
 const perYear = isBP ? [...years].reverse().map(y => ({ y, n: all.filter(s => s.date!.startsWith(y)).length })) : [];
 const maxYear = Math.max(1, ...perYear.map(p => p.n));
-const crumbs = year ? [{ label: title, href: base }, { label: year }] : [];
+const crumbs = year ? [{ label: title, href: base }, { label: year }] : sub ? [{ label: title, href: base }, { label: sub }] : [];
+const curFlag = country ? realFlag(country, 14) : null;
 ---
-<PageHero title={year ? `${title} ${year}` : title} crumbs={crumbs} bg={bg} compact>
+<PageHero title={year ? `${title} ${year}` : sub ? `${title} – ${sub}` : title} crumbs={crumbs} bg={bg} compact>
   <nav class="pills year-pills" aria-label={tr.year}>
-    <a class="pill" href={url(base)} aria-current={!year ? 'page' : undefined}>{tr.all}</a>
+    <a class="pill" href={url(base)} aria-current={!year && !sub ? 'page' : undefined}>{tr.all}</a>
     {years.map(y => <a class="pill" href={url(`${base}year/${y}/`)} aria-current={y === year ? 'page' : undefined}>{y}</a>)}
   </nav>
+  {isNews && (
+    <div class="news-filters">
+      <nav class="pills year-pills topic-pills" aria-label={tr.topic}>
+        {topics.map(tp => <a class="pill" href={url(`${base}topic/${tp.key}/`)} aria-current={tp.key === topic ? 'page' : undefined}><svg class="icon"><use href={`#i-${tp.icon}`} /></svg>{tp.label}<span class="pill-n">{tp.n}</span></a>)}
+      </nav>
+      {countries.length > 0 && (
+        <details class="country-pick" data-country-pick>
+          <summary class:list={['pill', { on: !!country }]}>
+            {curFlag ? <img src={curFlag.src} width={curFlag.w} height={curFlag.h} alt="" /> : <svg class="icon"><use href="#i-globe" /></svg>}
+            <span>{country ? sub : tr.country}</span>
+            <svg class="icon icon-chev"><use href="#i-chevron" /></svg>
+          </summary>
+          <ul class="country-list" aria-label={tr.country}>
+            {countries.map(c => { const f = realFlag(c.code, 14); return (
+              <li><a href={url(`${base}country/${c.code}/`)} aria-current={c.code === country ? 'page' : undefined}>
+                <span class="cl-flag">{f && <img src={f.src} width={f.w} height={f.h} alt="" loading="lazy" />}</span>
+                <span class="cl-name">{c.name}</span><span class="cl-n">{c.n}</span>
+              </a></li>
+            ); })}
+          </ul>
+        </details>
+      )}
+    </div>
+  )}
 </PageHero>
 <section class="section-tight">
   <div class="container">
@@ -33,9 +66,9 @@ const crumbs = year ? [{ label: title, href: base }, { label: year }] : [];
         {perYear.map(p => <a class="vb-bp-year" href={url(`${base}year/${p.y}/`)} aria-current={p.y === year ? 'page' : undefined} style={`--h:${(p.n / maxYear).toFixed(4)}`}><span class="bp-year-n">{p.n}</span><span class="bp-year-bar" aria-hidden="true" /><span class="bp-year-y">{p.y}</span></a>)}
       </nav>
     )}
-    {page === 1 && first && <div class="lead-story"><StoryCard item={first} size="lg" headingLevel="h2" flags={flagsOf(first)} /></div>}
+    {page === 1 && first && <div class="lead-story"><StoryCard item={first} size="lg" headingLevel="h2" flags={flagsOf(first)} skipTopic={topic} /></div>}
     <div class="grid grid-3">
-      {(page === 1 ? rest : items).map(s => <StoryCard item={s} headingLevel="h2" flags={flagsOf(s)} />)}
+      {(page === 1 ? rest : items).map(s => <StoryCard item={s} headingLevel="h2" flags={flagsOf(s)} skipTopic={topic} />)}
     </div>
     {pages > 1 && (
       <nav class="pager" aria-label={tr.pages}>
@@ -48,6 +81,13 @@ const crumbs = year ? [{ label: title, href: base }, { label: year }] : [];
     )}
   </div>
 </section>
+<script>
+  // country list: closes with Escape (focus back on its button) and on a click outside it
+  document.querySelectorAll<HTMLDetailsElement>('[data-country-pick]').forEach((d) => {
+    d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open) { d.open = false; d.querySelector('summary')?.focus(); } });
+    document.addEventListener('click', (e) => { if (d.open && !d.contains(e.target as Node)) d.open = false; });
+  });
+</script>
 <style>
   .bp-years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 6px; height: 180px; margin-bottom: var(--sp-7); padding: var(--sp-4) var(--sp-4) var(--sp-3); border: 1px solid var(--c-grey-200); border-radius: var(--radius-lg); }
   .vb-bp-year { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: end; gap: 6px; height: 100%; padding: 4px 0; border-radius: var(--radius); color: var(--c-black); transition: background-color 180ms ease; }

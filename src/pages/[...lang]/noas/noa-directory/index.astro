@@ -6,20 +6,23 @@ import { LANG_PARAMS, pageLang, t as tFor, L as Lx, navLabel } from '../../../..
 export function getStaticPaths() { return LANG_PARAMS; }
 const lang = pageLang(Astro.params); const tr = tFor(lang); const D = dataFor(lang);
 const page = D.page; const noas = D.noas;
-import { b, realFlag, pageDesc } from '../../../../lib/site';
+import { b, url, realFlag, pageDesc } from '../../../../lib/site';
+import { CONTINENTS, continentOf, continentLabel } from '../../../../lib/sections-next';
 
 const p = page('/noas/noa-directory/');
 // French and Spanish names: alphabetical in that language, "États-Unis" under E
 const list = [...noas].sort((a, z) => a.country.localeCompare(z.country, lang));
 const letterOf = (s: string) => s.normalize('NFD')[0].toUpperCase();
 const letters = [...new Set(list.map(n => letterOf(n.country)))];
+// continent of each country from its ISO code (UN regions); only continents that have an NOA get a button
+const continents = CONTINENTS.filter(c => list.some(n => continentOf(n.code) === c));
 const ICON: Record<string, string> = { Address: 'pin', Adresse: 'pin', 'Dirección': 'pin', Email: 'mail', Phone: 'phone', 'Téléphone': 'phone', 'Teléfono': 'phone', Website: 'globe', 'Sitio web': 'globe', President: 'user', Chairperson: 'user' };
 const isPhone = (l: string) => /^(Phone|Téléphone|Teléfono)$/.test(l);
 // wording on olympians.org in each language
 const W = { en: { contact: 'Contact Details', order: 'in alphabetical order' }, fr: { contact: 'Coordonnées', order: 'par ordre alphabétique' }, es: { contact: 'Información de contacto', order: 'en orden alfabético' } }[lang];
 const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
 ---
-<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: navLabel('/noas/', 'NOAs', lang), href: '/noas/' }, { label: p.title }]}>
   <PageHero title={p.title} crumbs={[{ label: navLabel('/noas/', 'NOAs', lang), href: '/noas/' }, { label: p.title }]} bg={b(p.bg)} compact>
     <div class="dir-search">
       <svg class="icon"><use href="#i-search" /></svg>
@@ -31,6 +34,10 @@ const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
   <section class="section-tight">
     <div class="container">
       <div class="dir-controls">
+        <div class="pills continents" role="group" aria-label={tr.sxContinent}>
+          <button class="pill" type="button" data-continent="" aria-pressed="true">{tr.all}</button>
+          {continents.map(c => <button class="pill" type="button" data-continent={c} aria-pressed="false">{continentLabel(c, lang)}</button>)}
+        </div>
         <div class="pills letters" role="group" aria-label={tr.letters}>
           {letters.map(l => <button class="pill" type="button" data-letter={l} aria-pressed="false">{l}</button>)}
         </div>
@@ -44,7 +51,7 @@ const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
             <h2 class="noa-letter" id={`letter-${L}`}>{L}</h2>
             <ul class="noa-list">
               {list.filter(n => letterOf(n.country) === L).map(n => (
-                <li class="noa" id={`noa-${n.code.toLowerCase()}`} data-code={n.code} data-letter={L} data-q={`${n.country} ${n.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()}>
+                <li class="noa" id={`noa-${n.code.toLowerCase()}`} data-code={n.code} data-letter={L} data-continent={continentOf(n.code)} data-q={`${n.country} ${n.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()}>
                   <details>
                     <summary class="noa-head">
                       <span class="flag">{realFlag(n.code) && <img src={realFlag(n.code)!.src} alt="" width={realFlag(n.code)!.w} height={realFlag(n.code)!.h} loading="lazy" />}</span>
@@ -53,6 +60,8 @@ const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
                       <svg class="icon noa-chev"><use href="#i-chevron" /></svg>
                     </summary>
                     <div class="noa-body">
+                      {/* the country's own page: a link inside the opened entry (a link inside the clickable row would nest two controls) */}
+                      <a class="noa-page link-arrow" href={url(Lx(`/noas/noa-directory/${n.code.toLowerCase()}/`, lang))}><span>{n.country}</span><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
                       {n.olyCount !== null && <p class="noa-oly"><span class="fact">{n.olyCount.toLocaleString({ en: 'en-GB', fr: 'fr-FR', es: 'es-ES' }[lang])}</span> <span>Number of Olympians registered for OLY</span></p>}
                       <p class="noa-sub">{W.contact}</p>
                       <dl>
@@ -84,22 +93,31 @@ const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
 <script>
   const q = document.getElementById('noa-q') as HTMLInputElement;
   const items = [...document.querySelectorAll<HTMLElement>('.noa')];
-  const letterBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-letter]')];
+  const letterBtns = [...document.querySelectorAll<HTMLButtonElement>('.letters [data-letter]')];
   const empty = document.querySelector('.dir-empty') as HTMLElement;
-  let letter = ''; let code = '';
+  const contBtns = [...document.querySelectorAll<HTMLButtonElement>('.continents [data-continent]')];
+  let letter = ''; let code = ''; let continent = '';
   function apply() {
     const s = q.value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     let shown = 0;
     for (const el of items) {
-      const ok = (!s || el.dataset.q!.includes(s)) && (!letter || el.dataset.letter === letter) && (!code || el.dataset.code === code);
+      const ok = (!s || el.dataset.q!.includes(s)) && (!letter || el.dataset.letter === letter) && (!code || el.dataset.code === code) && (!continent || el.dataset.continent === continent);
       el.hidden = !ok; if (ok) shown++;
     }
     empty.hidden = shown > 0;
     document.querySelectorAll<HTMLElement>('.noa-group').forEach(g => { g.hidden = !g.querySelector('.noa:not([hidden])'); });
     letterBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.letter === letter)));
+    contBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.continent === continent)));
   }
   q.addEventListener('input', () => { code = ''; apply(); });
   letterBtns.forEach(b => b.addEventListener('click', () => { letter = letter === b.dataset.letter ? '' : b.dataset.letter!; code = ''; apply(); }));
+  // the chosen continent is kept in the address (?continent=europe), so a filtered list can be shared
+  const setContinent = (c: string) => { continent = contBtns.some(b => b.dataset.continent === c) ? c : ''; code = ''; apply(); };
+  contBtns.forEach(b => b.addEventListener('click', () => {
+    setContinent(continent === b.dataset.continent ? '' : b.dataset.continent!);
+    try { const u = new URL(location.href); if (continent) u.searchParams.set('continent', continent); else u.searchParams.delete('continent'); history.replaceState(null, '', u); } catch {}
+  }));
+  try { const c0 = new URL(location.href).searchParams.get('continent'); if (c0) setContinent(c0); } catch {}
   const pick = (c: string) => { code = c; letter = ''; q.value = ''; apply(); const el = document.querySelector(`.noa[data-code="${c}"]`); if (el) { (el.querySelector('details') as HTMLDetailsElement).open = true; } };
   // deep link #noa-xx
   try { const h = decodeURIComponent(location.hash); const m = h.match(/^#noa-([a-z]{2})$/); if (m) pick(m[1].toUpperCase()); } catch {}
@@ -111,6 +129,7 @@ const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
   .dir-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-6); }
   .letters { flex: 1 1 520px; }
   .letters .pill { padding: 0; width: 40px; }
+  .continents { flex: 1 1 100%; }
   .noa-group { scroll-margin-top: calc(var(--header-h) + 24px); }
   .noa-group[hidden] { display: none; }
   .noa-group + .noa-group { margin-top: var(--sp-7); }
@@ -126,6 +145,10 @@ const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
   .flag img { display: block; max-width: 56px; max-height: 36px; width: auto; height: auto; box-shadow: 0 0 0 1px var(--c-grey-200); }
   .noa-titles { display: grid; min-width: 0; }
   .noa h3 { font-size: var(--fs-h4); line-height: 1.3; }
+  .noa-page { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; }
+  .noa-page .icon { transition: transform var(--t); }
+  .noa-page:hover .icon { transform: translateX(3px); }
+  @media (prefers-reduced-motion: reduce) { .noa-page .icon { transition: none; } .noa-page:hover .icon { transform: none; } }
   .noa-name { color: var(--c-grey-700); font-size: var(--fs-small); line-height: 1.4; }
   .noa-count { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .noa-count .icon { width: 28px; height: 28px; }

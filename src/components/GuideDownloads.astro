@@ -1,0 +1,23 @@
+---
+// NOA Guide overview: every file the chapters offer for download, in one list with chapter, format and size.
+// Titles are the labels the chapters give the files (src/lib/sections-next.ts guideDownloads).
+import { b } from '../lib/site';
+import { langOf, t } from '../lib/i18n';
+import { guideDownloads } from '../lib/sections-next';
+const lang = langOf(Astro.url.pathname); const tr = t(lang);
+const items = guideDownloads(lang);
+---
+{items.length > 0 && (
+  <section class="sx-guide-docs" aria-labelledby="sx-guide-docs">
+    <h2 id="sx-guide-docs">{tr.sxDownloads}</h2>
+    <ul class="vb-docs cols-3">
+      {items.map(d => (
+        <li><a class="vb-doc" href={b(d.href)} target="_blank" rel="noopener">
+          <span class="vb-ico"><svg class="icon"><use href="#i-doc" /></svg></span>
+          <span class="vb-doc-name">{d.title}<span class="vb-doc-type">{d.chapter.label} · {d.info.ext} · {d.info.size}</span></span>
+          <svg class="icon"><use href="#i-download" /></svg>
+        </a></li>
+      ))}
+    </ul>
+  </section>
+)}

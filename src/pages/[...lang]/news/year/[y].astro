@@ -13,6 +13,6 @@ const y = Astro.params.y!;
 const items = news.filter(s => s.date!.startsWith(y));
 const title = navLabel('/news/', 'News', lang);
 ---
-<Base title={`${title} ${y}`} type="Page" search={false}>
+<Base title={`${title} ${y}`} type="Page" search={false} crumbs={[{ label: title, href: '/news/' }, { label: y }]}>
   <StoryList title={title} base="/news/" all={news} items={items} year={y} bg={b(items[0].img)} />
 </Base>

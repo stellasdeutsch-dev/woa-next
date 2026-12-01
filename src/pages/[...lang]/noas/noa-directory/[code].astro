@@ -1,0 +1,109 @@
+---
+// One page per NOA, made from its NOA Directory entry (fields and contacts as in the directory),
+// plus the news stories and best practices that name the country (src/lib/countries.ts matching).
+import Base from '../../../../layouts/Base.astro';
+import PageHero from '../../../../components/PageHero.astro';
+import StoryCard from '../../../../components/StoryCard.astro';
+import { dataFor } from '../../../../lib/data';
+import { LANGS, langParam, t as tFor, navLabel, fmtNum, type Lang } from '../../../../lib/i18n';
+import { b, url, realFlag } from '../../../../lib/site';
+import { noaContent, continentOf, continentLabel } from '../../../../lib/sections-next';
+import { L as Lx } from '../../../../lib/i18n';
+
+export function getStaticPaths() {
+  return LANGS.flatMap(lang => dataFor(lang).noas.map((n: any) => ({ params: { lang: langParam(lang), code: String(n.code).toLowerCase() }, props: { lang, code: String(n.code) } })));
+}
+const { lang, code } = Astro.props as { lang: Lang; code: string };
+const tr = tFor(lang); const D = dataFor(lang);
+const n = D.noas.find((x: any) => x.code === code)!;
+const dir = D.page('/noas/noa-directory/');
+const dirLabel = navLabel('/noas/noa-directory/', 'NOA Directory', lang);
+const crumbs = [{ label: navLabel('/noas/', 'NOAs', lang), href: '/noas/' }, { label: dirLabel, href: '/noas/noa-directory/' }, { label: n.country }];
+const flag = realFlag(code, 48);
+// same icons and wording as the directory list
+const ICON: Record<string, string> = { Address: 'pin', Adresse: 'pin', 'Dirección': 'pin', Email: 'mail', Phone: 'phone', 'Téléphone': 'phone', 'Teléfono': 'phone', Website: 'globe', 'Sitio web': 'globe', President: 'user', Chairperson: 'user' };
+const isPhone = (l: string) => /^(Phone|Téléphone|Teléfono)$/.test(l);
+const telHref = (v: string) => 'tel:' + v.replace(/[^\d+]/g, '');
+const W = { en: { contact: 'Contact Details' }, fr: { contact: 'Coordonnées' }, es: { contact: 'Información de contacto' } }[lang];
+const fields = (n.fields as any[]).filter(f => !/registered for OLY/.test(f.label) && (f.value.length || f.links.length));
+const { practices, news } = noaContent(code, lang);
+const continent = continentOf(code);
+---
+<Base title={`${n.country} | ${dirLabel}`} origPath={dir.orig} description={`${n.name} · ${dirLabel}`} image={b(dir.bg)} crumbs={crumbs}>
+  <PageHero title={n.country} crumbs={crumbs} bg={b(dir.bg)} compact>
+    <p class="noa-hero-name">
+      {flag && <img class="noa-hero-flag" src={flag.src} alt="" width={flag.w} height={flag.h} />}
+      <span>{n.name}</span>
+    </p>
+  </PageHero>
+
+  <section class="section-tight">
+    <div class="container sx-noa">
+      <div class="sx-noa-main">
+        {n.olyCount !== null && (
+          <p class="sx-noa-oly"><svg class="icon icon-lg"><use href="#i-oly" /></svg><span class="fact">{fmtNum(n.olyCount, lang)}</span> <span>Number of Olympians registered for OLY</span></p>
+        )}
+        {fields.length > 0 && (
+          <div class="panel sx-noa-contacts">
+            <h2>{W.contact}</h2>
+            <dl>
+              {fields.map((f: any) => (
+                <div class="sx-noa-field">
+                  <dt><svg class="icon icon-sm"><use href={`#i-${ICON[f.label] ?? 'about'}`} /></svg>{f.label}</dt>
+                  <dd>
+                    {f.links.length > 0
+                      ? f.links.map((l: any) => <a href={l.href} target={/^https?:/.test(l.href) ? '_blank' : undefined} rel="noopener">{l.text}</a>)
+                      : isPhone(f.label) ? f.value.map((v: string) => <a href={telHref(v)}>{v}</a>)
+                      : f.value.map((v: string) => <span>{v}</span>)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </div>
+      <aside class="sx-noa-aside">
+        {continent && <a class="pill" href={url(Lx('/noas/noa-directory/', lang)) + `?continent=${continent}`}><svg class="icon icon-sm"><use href="#i-globe" /></svg>{continentLabel(continent, lang)}</a>}
+        <a class="link-arrow sx-back" href={url(Lx('/noas/noa-directory/', lang)) + `#noa-${code.toLowerCase()}`}><svg class="icon"><use href="#i-arrow-left" /></svg>{dirLabel}</a>
+      </aside>
+    </div>
+  </section>
+
+  {practices.length > 0 && (
+    <section class="section-tight bg-grey">
+      <div class="container">
+        <div class="section-head"><h2>{navLabel('/best-practices/', 'Best Practices', lang)}</h2></div>
+        <div class="grid grid-3">{practices.map(s => <StoryCard item={s} />)}</div>
+      </div>
+    </section>
+  )}
+
+  {news.length > 0 && (
+    <section class="section-tight">
+      <div class="container">
+        <div class="section-head"><h2>{navLabel('/news/', 'News', lang)}</h2></div>
+        <div class="grid grid-3">{news.map(s => <StoryCard item={s} />)}</div>
+      </div>
+    </section>
+  )}
+</Base>
+
+<style>
+  .noa-hero-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); margin-top: var(--sp-4); font-size: var(--fs-lead); font-weight: 600; color: #f0f0f0; }
+  .noa-hero-flag { display: block; width: auto; height: 36px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); }
+  .sx-noa { display: grid; gap: var(--sp-6); grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 1024px) { .sx-noa { grid-template-columns: minmax(0, 1fr) 280px; gap: var(--sp-8); } }
+  .sx-noa-main { display: grid; gap: var(--sp-5); min-width: 0; }
+  .sx-noa-oly { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); font-size: var(--fs-small); color: var(--c-grey-700); }
+  .sx-noa-oly .fact { font-size: var(--fs-h2); line-height: 1.1; }
+  .sx-noa-contacts h2 { font-size: var(--fs-h4); }
+  .sx-noa-contacts dl { margin: 0; display: grid; gap: var(--sp-4); }
+  @media (min-width: 834px) { .sx-noa-contacts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sx-noa-field { min-width: 0; }
+  .sx-noa-field dt { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 600; color: var(--c-grey-600); }
+  .sx-noa-field dt .icon { width: 16px; height: 16px; }
+  .sx-noa-field dd { margin: 4px 0 0 24px; display: grid; line-height: 1.5; }
+  .sx-noa-field dd a { overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--c-gold); text-underline-offset: 3px; transition: color var(--t), text-decoration-color var(--t); }
+  .sx-noa-field dd a:hover { color: var(--c-grey-600); text-decoration-color: currentColor; }
+  .sx-noa-aside { display: grid; gap: var(--sp-4); justify-items: start; }
+</style>

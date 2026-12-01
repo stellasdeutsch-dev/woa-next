@@ -1,6 +1,6 @@
 // After the build: document cards (a.vb-doc) that link to a PDF with a cover show the cover instead of the generic icon.
 import fs from 'node:fs'; import path from 'node:path';
-const BASE = '/woa';
+const BASE = '/woa-next';
 const files = []; const walk = d => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? walk(p) : p.endsWith('.html') && files.push(p); } }; walk('dist');
 let cards = 0, pages = 0;
 const rx = /<a class="vb-doc" href="([^"]+\.pdf)"([^>]*)><span class="vb-ico"([^>]*)>(<svg[\s\S]*?<\/svg>)<\/span>/gi;

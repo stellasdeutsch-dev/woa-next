@@ -13,6 +13,6 @@ const y = Astro.params.y!;
 const items = practices.filter(s => s.date!.startsWith(y));
 const title = navLabel('/best-practices/', 'Best Practices', lang);
 ---
-<Base title={`${title} ${y}`} type="Page" search={false}>
+<Base title={`${title} ${y}`} type="Page" search={false} crumbs={[{ label: title, href: '/best-practices/' }, { label: y }]}>
   <StoryList title={title} base="/best-practices/" all={practices} items={items} year={y} bg={b(items[0].img)} />
 </Base>

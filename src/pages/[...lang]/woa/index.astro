@@ -11,7 +11,7 @@ const L = SX.WOA;
 import { url, b, srcset, phColor, words, words2, EMAIL, imgOk } from '../../../lib/site';
 const s = SX.SECTIONS.find(x => x.key === 'woa')!;
 ---
-<Base title={s.title} image={b(s.img)} description={s.lead}>
+<Base title={s.title} image={b(s.img)} description={s.lead} crumbs={[{ label: s.title }]}>
   <SectionHero s={s} />
 
   <section class="section ld-statement-wrap">

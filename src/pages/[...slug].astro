@@ -2,9 +2,11 @@
 import Base from '../layouts/Base.astro';
 import ContentPage from '../components/templates/ContentPage.astro';
 import Article from '../components/templates/Article.astro';
-import { dataFor, type Story } from '../lib/data';
+import { dataFor, crumbsFor, type Story } from '../lib/data';
+import { seoTitle } from '../lib/seo';
 import { url, b, textOf, summaryOf, pageDesc } from '../lib/site';
 import { LANGS, stripLang } from '../lib/i18n';
+import { relatedFor } from '../lib/news-archive';
 
 export function getStaticPaths() {
   const SPECIAL = new Set(['/woa/olympism/', '/noas/noa-guide/member-engagement/', '/oly-house/a-message-from-president-joel-bouzou/2020/', '/woa/about/', '/woa/leadership/', '/woa/contact-us/', '/olympians/oly/', '/olympians/health/', '/noas/grants/', '/noas/noa-directory/', '/oly-house/', '/oly-house/2024/', '/oly-house/2022/', '/oly-house/2020/', '/news/', '/best-practices/']);
@@ -25,13 +27,8 @@ export function getStaticPaths() {
 }
 const { kind, item, i, to, lang } = Astro.props as any;
 const { news, practices } = dataFor(lang);
-let related: Story[] = [];
-if (kind === 'news') {
-  const byPath = new Map(news.map(n => [n.path, n]));
-  related = (item.related as string[]).map((h: string) => byPath.get(h.replace('{{BASE}}', ''))).filter(Boolean) as Story[];
-  if (related.length < 3) related = [...related, ...news.filter(n => n.path !== item.path && !related.includes(n)).slice(i > 3 ? i - 3 : i + 1, i > 3 ? i : i + 4)].slice(0, 3);
-}
-if (kind === 'bp') related = practices.filter(p => p.path !== item.path).slice(Math.max(0, i - 1), Math.max(0, i - 1) + 3);
+// related: same country or topic first (stories the original page linked count too), then the latest (src/lib/news-archive.ts)
+const related: Story[] = kind === 'news' || kind === 'bp' ? relatedFor(item, lang, kind) : [];
 const list = kind === 'news' ? news : practices;
 // every best practice is also published in News with the same title and date: News is the main address
 const twin = kind === 'bp' ? news.find(n => n.title.trim() === item.title.trim() && n.date === item.date)
@@ -42,11 +39,11 @@ const twin = kind === 'bp' ? news.find(n => n.title.trim() === item.title.trim()
 {kind === 'redirect' ? (
   <html lang={lang}><head><meta charset="utf-8" /><meta http-equiv="refresh" content={`0; url=${url(to)}`} /><link rel="canonical" href={url(to)} /><meta name="robots" content="noindex" /><title>World Olympians Association</title></head><body><a href={url(to)}>{url(to)}</a></body></html>
 ) : kind === 'page' ? (
-  <Base title={item.title} origPath={item.orig} description={pageDesc(item)} image={b(item.bg)} canonical={twin?.path}>
+  <Base title={seoTitle('page', item, lang)} origPath={item.orig} description={pageDesc(item)} image={b(item.bg)} canonical={twin?.path} crumbs={crumbsFor(item, lang)}>
     <ContentPage page={item} />
   </Base>
 ) : (
-  <Base title={item.title} origPath={item.orig} type={kind === 'news' ? 'News' : 'Best Practice'} description={item.excerpt ? summaryOf(`<p>${item.excerpt}</p>`) : undefined} image={b(item.img)} canonical={twin?.path}>
+  <Base title={seoTitle(kind, item, lang)} origPath={item.orig} type={kind === 'news' ? 'News' : 'Best Practice'} description={item.excerpt ? summaryOf(`<p>${item.excerpt}</p>`) : undefined} image={b(item.img)} canonical={twin?.path} crumbs={crumbsFor(item, lang)} published={item.date}>
     <Article story={item} related={related} kind={kind === 'news' ? 'News' : 'Best Practice'} listHref={kind === 'news' ? '/news/' : '/best-practices/'} prev={list[i - 1]} next={list[i + 1]} />
   </Base>
 )}

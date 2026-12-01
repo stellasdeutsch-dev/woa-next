@@ -2,9 +2,9 @@
 import * as cheerio from 'cheerio';
 import { iconFor } from '../../lib/visual';
 import PageHero from '../PageHero.astro';
-import { b } from '../../lib/site';
+import { b, pageTitleOf } from '../../lib/site';
 import type { Page } from '../../lib/data';
-import { langOf, L } from '../../lib/i18n';
+import { langOf, L, t as uiT } from '../../lib/i18n';
 interface Props { page: Page; year?: string }
 const { page: p, year } = Astro.props;
 const lang = langOf(Astro.url.pathname);
@@ -15,6 +15,9 @@ const gamesLogo = gamesLink.find('img').attr('src');
 const gamesHref = gamesLink.attr('href');
 // logo links have no text: name them after the Games in the address ("milano-cortina-2026" -> "Milano Cortina 2026")
 const gamesName = (gamesHref || '').replace(/\/$/, '').split('/').pop()!.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+// picture-only tiles: named after the page they open (our own page title, or the last part of the address: ".../fanzone/" -> "Fanzone")
+const urlName = (h?: string) => (h || '').replace(/[?#].*$/, '').replace(/\/$/, '').split('/').pop()!.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+const newTab = (uiT(lang) as Record<string, string>).newTab || '(opens in a new tab)';
 const pastTitle = $('h4').last().text().trim();
 const past = $('h4').last().next('ul').find('a').map((_, a) => ({ href: $(a).attr('href'), img: $(a).find('img').attr('src') })).get();
 // icons follow the meaning of each tile title; nothing fits -> no icon
@@ -40,7 +43,7 @@ const recent = lastH4.length && !lastH4.next('ul').length && lastH4.find('a').le
 <section class="section">
   <div class="container">
     <div class="oh-top">
-      {gamesLogo && <a class="oh-logo" href={gamesHref} target="_blank" rel="noopener"><img src={gamesLogo} alt={gamesName} /></a>}
+      {gamesLogo && <a class="oh-logo" href={gamesHref} target="_blank" rel="noopener" aria-label={`${gamesName} ${newTab}`}><img src={gamesLogo} alt={gamesName} /></a>}
       {first && (
         <a class="oh-feature" href={first.href ?? undefined} target={first.ext ? '_blank' : undefined} rel="noopener">
           <span class="topic-icon"><svg class="icon icon-lg"><use href="#i-house" /></svg></span>
@@ -52,7 +55,7 @@ const recent = lastH4.length && !lastH4.next('ul').length && lastH4.find('a').le
     </div>
     <div class="grid grid-3 oh-tiles">
       {others.map((t, i) => t.imgs.length && !t.title.trim() || t.imgs.length ? (
-        <a class="card oh-img" href={t.href} target={t.ext ? '_blank' : undefined} rel="noopener">{t.imgs.map(s => <img src={s} alt="" loading="lazy" />)}</a>
+        <a class="card oh-img" href={t.href} target={t.ext ? '_blank' : undefined} rel="noopener" aria-label={[t.title || pageTitleOf(t.href || '') || urlName(t.href), t.ext ? newTab : ''].filter(Boolean).join(' ')}>{t.imgs.map(s => <img src={s} alt="" loading="lazy" />)}</a>
       ) : (
         <a class="card topic-card" href={t.href ?? undefined} target={t.ext ? '_blank' : undefined} rel="noopener">
           <div class="card-body">

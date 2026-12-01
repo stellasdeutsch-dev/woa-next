@@ -9,4 +9,4 @@ const lang = pageLang(Astro.params);
 const year = Astro.params.year!;
 const p = dataFor(lang).page(`/oly-house/${year}/`);
 ---
-<Base title={`${p.title} ${year}`} origPath={p.orig} description={pageDesc(p)}><OlyHouse page={p} year={year} /></Base>
+<Base title={`${p.title} ${year}`} origPath={p.orig} description={pageDesc(p)} crumbs={[{ label: 'OLY House', href: '/oly-house/' }, { label: year }]}><OlyHouse page={p} year={year} /></Base>

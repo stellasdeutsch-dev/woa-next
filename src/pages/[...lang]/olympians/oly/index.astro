@@ -29,7 +29,7 @@ if (coc.length) {
 }
 fieldset.find('a').filter((_, a) => !$(a).text().trim()).remove();
 const legend = fieldset.find('legend').first().text().trim();
-const formHtml = tidyFormHtml(`<form id="register" novalidate>${$.html(fieldset)}</form>`);
+const formHtml = tidyFormHtml(`<form id="register" novalidate>${$.html(fieldset)}</form>`, lang);
 const video = (p.body.match(/data-yt="([\w-]+)"/) || [])[1];
 const { html: videoHtml } = prose(video ? `<div class="video" data-yt="${video}"></div>` : '', { lang });
 const gallery = $('ul > li > img').map((_, i) => $(i).attr('src')).get();
@@ -38,8 +38,12 @@ const ICONS = ['oly', 'excellence'];
 const longJoin = join.replace(/<[^>]+>/g, '').length > 160;
 import { navLabel } from '../../../../lib/i18n';
 import OlyChart from '../../../../components/OlyChart.astro';
+import { olyAfterRegister } from '../../../../lib/sections-next';
+import { fmtDateL } from '../../../../lib/i18n';
+// what happens after registering: quoted word for word from the OLY launch story, with a link to it
+const after = olyAfterRegister(lang);
 ---
-<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)}>
+<Base title={p.title} origPath={p.orig} description={pageDesc(p)} image={b(p.bg)} crumbs={[{ label: navLabel('/olympians/', 'Olympians', lang), href: '/olympians/' }, { label: 'OLY' }]}>
   <PageHero title={p.title} crumbs={[{ label: navLabel('/olympians/', 'Olympians', lang), href: '/olympians/' }, { label: 'OLY' }]} bg={b(p.bg)}>
     {!longJoin && <p class="lead" set:html={join} />}
     <div><a class="btn btn-gold" href="#register"><svg class="icon"><use href="#i-oly" /></svg>{legend}</a></div>
@@ -69,6 +73,13 @@ import OlyChart from '../../../../components/OlyChart.astro';
           {sig && <img class="sig" src={sig} alt="" loading="lazy" />}
           <p class="signer" set:html={signer} />
         </div>
+        {after && (
+          <div class="vb-panel sx-after">
+            <div class="vb-panel-head"><span class="vb-ico"><svg class="icon"><use href="#i-check" /></svg></span><h2>{tr.sxAfterRegister}</h2></div>
+            {after.sentences.map(t => <p>{t}</p>)}
+            <a class="link-arrow sx-source" href={url(after.source.path)}><svg class="icon"><use href="#i-news" /></svg><span>{after.source.title} · {fmtDateL(after.source.date, lang)}</span></a>
+          </div>
+        )}
         {video && <div set:html={videoHtml} />}
       </div>
       <div class="form-card prose" set:html={formHtml} />

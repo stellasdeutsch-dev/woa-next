@@ -21,3 +21,9 @@ export function storyFlags(story: { title: string; excerpt?: string }, lang: Lan
   for (const { c } of hits) { const f = realFlag(c.code, 16); if (f) out.push({ src: f.src, w: f.w, h: f.h, name: c.name }); if (out.length >= max) break; }
   return out;
 }
+// Stories that name one country (same matching as the flags above): used by the NOA pages
+export function countryStories<S extends { title: string; excerpt?: string }>(code: string, items: S[], lang: Lang): S[] {
+  const c = list(lang).find(x => x.code === code.toUpperCase());
+  if (!c) return [];
+  return items.filter(s => c.rx.test(fold(`${s.title} ${s.excerpt || ''}`)));
+}

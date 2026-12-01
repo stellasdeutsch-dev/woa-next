@@ -9,9 +9,10 @@ import Footer from '../components/Footer.astro';
 import { url, BASE, ORIGIN } from '../lib/site';
 import { altPath } from '../lib/data';
 import { langOf, t, LANGS, stripLang } from '../lib/i18n';
+import { seoHead, type Crumb } from '../lib/seo';
 
-interface Props { title: string; canonical?: string; description?: string; current?: string; image?: string | null; origPath?: string; type?: string; noindex?: boolean; search?: boolean }
-const { title, canonical, description: desc0, current = Astro.url.pathname.replace(BASE, ''), image, origPath, type = 'Page', noindex = false, search = true } = Astro.props;
+interface Props { title: string; canonical?: string; description?: string; current?: string; image?: string | null; origPath?: string; type?: string; noindex?: boolean; search?: boolean; crumbs?: Crumb[]; published?: string | null }
+const { title, canonical, description: desc0, current = Astro.url.pathname.replace(BASE, ''), image, origPath, type = 'Page', noindex = false, search = true, crumbs, published } = Astro.props;
 const lang = langOf(Astro.url.pathname); const tr = t(lang);
 // a page without a summary of its own (forms, lists): its title and the organisation's name in the page's language, never the English tagline
 const description = desc0 || (title === tr.org ? (lang === 'en' ? 'The member organisation of Olympians - for Olympians. Bringing Olympic values to life.' : tr.org) : `${title} – ${tr.org}`);
@@ -26,7 +27,9 @@ const canonicalHref = new URL(canonical ? url(canonical) : Astro.url.pathname, A
 const alternates = canonical ? [] : LANGS.map(l => ({ l, p: altPath(current, lang, l) }))
   .filter(a => a.l === lang || altPath(a.p, a.l, lang) === current)
   .map(a => ({ l: a.l, href: new URL(url(a.p), Astro.site).href }));
-const ogImage = image ? new URL(image, Astro.site).href : new URL(url('/images/og-image-logo.jpg'), Astro.site).href;
+// structured data, link-preview details, RSS link and prefetch rules (src/lib/seo.ts); a page's own photo is the share image when the file exists, otherwise the logo card
+const seo = seoHead({ lang, title, description, canonicalHref, current, site: Astro.site!, image, published, crumbs, type, alternates });
+const ogImage = seo.image.url;
 const original = ORIGIN + (origPath ?? stripLang(current));
 ---
 <!doctype html>
@@ -45,19 +48,30 @@ const original = ORIGIN + (origPath ?? stripLang(current));
   <meta property="og:title" content={fullTitle} />
   <meta property="og:description" content={description} />
   <meta property="og:image" content={ogImage} />
-  <meta property="og:type" content="website" />
+  {seo.image.w && <meta property="og:image:width" content={String(seo.image.w)} />}
+  {seo.image.h && <meta property="og:image:height" content={String(seo.image.h)} />}
+  <meta property="og:type" content={seo.ogType} />
   <meta property="og:url" content={canonicalHref} />
+  <meta property="og:site_name" content={seo.siteName} />
+  <meta property="og:locale" content={seo.locale} />
+  {seo.localeAlternates.map(l => <meta property="og:locale:alternate" content={l} />)}
+  {seo.published && <meta property="article:published_time" content={seo.published} />}
+  <meta name="twitter:card" content={seo.twitterCard} />
   <link rel="canonical" href={canonicalHref} />
   <meta name="theme-color" content="#ffffff" />
   {noindex && <meta name="robots" content="noindex" />}
   {reviewBuild && !noindex && <meta name="robots" content="noindex, nofollow" data-review-build />}
   {alternates.length > 1 && alternates.map(a => <link rel="alternate" hreflang={a.l} href={a.href} />)}
   {alternates.length > 1 && alternates[0].l === 'en' && <link rel="alternate" hreflang="x-default" href={alternates[0].href} />}
+  {!noindex && !reviewBuild && <meta name="robots" content="max-image-preview:large" />}
+  <link rel="alternate" type="application/rss+xml" title={seo.rss.title} href={seo.rss.href} />
+  {seo.jsonLd && <script is:inline type="application/ld+json" set:html={seo.jsonLd} />}
+  <script is:inline type="speculationrules" set:html={seo.speculation} />
   <link rel="icon" type="image/png" sizes="32x32" href={url('/favicon-32x32.png')} />
   <link rel="icon" type="image/png" sizes="16x16" href={url('/favicon-16x16.png')} />
   <link rel="apple-touch-icon" sizes="180x180" href={url('/apple-touch-icon.png')} />
 </head>
-<body data-base={BASE} data-original={original} data-no-results={tr.noResults} data-form-sent={tr.formSent} data-form-failed={tr.formFailed} data-form-original={tr.formOriginal} data-form-group={tr.formGroup}>
+<body data-base={BASE} data-original={original} data-no-results={tr.noResults} data-form-sent={tr.formSent} data-form-failed={tr.formFailed} data-form-original={tr.formOriginal} data-form-group={tr.formGroup} data-new-tab={tr.newTab || '(opens in a new tab)'}>
   <IconSprite />
   <a class="skip" href="#main">{tr.skip}</a>
   <Header current={current} />
@@ -75,7 +89,8 @@ const original = ORIGIN + (origPath ?? stripLang(current));
         <input id="sd-q" type="search" placeholder={tr.search} autocomplete="off" spellcheck="false" />
         <button class="icon-btn" type="button" data-close-search aria-label={tr.close}><svg class="icon"><use href="#i-close" /></svg></button>
       </form>
-      <div class="sd-results" aria-live="polite"></div>
+      <p class="sr-only" id="sd-status" role="status" data-one={tr.result1 || '1 result'} data-many={tr.results || '{n} results'}></p>
+      <div class="sd-results"></div>
     </div>
   </dialog>
 
@@ -160,6 +175,7 @@ const original = ORIGIN + (origPath ?? stripLang(current));
   </script>
   <script>
     import { swipeToClose } from '../lib/swipe';
+    import { initForms } from '../lib/forms-client';
     const body = document.body;
     const BASE = body.dataset.base || '';
     document.documentElement.classList.add('js');
@@ -183,13 +199,49 @@ const original = ORIGIN + (origPath ?? stripLang(current));
     };
     document.addEventListener('click', (e) => { const btn = (e.target as HTMLElement).closest('.vb-more-btn') as HTMLElement | null; if (btn) setMore(btn, btn.getAttribute('aria-expanded') !== 'true'); });
     document.addEventListener('beforematch', (e) => { const box = e.target as HTMLElement; if (!box.classList?.contains('vb-more-body')) return; const btn = document.querySelector(`[aria-controls="${box.id}"]`) as HTMLElement | null; if (btn) setMore(btn, true, false); }, true);
-    // tabsets
-    document.querySelectorAll('.tabset').forEach((set) => {
+    // tabsets switch panels on the same page, so they follow the full WAI-ARIA APG tabs pattern: a named tablist, tabs with
+    // aria-controls and one Tab stop (roving tabindex), panels as tabpanel named by their tab; Left/Right move, Home/End jump
+    document.querySelectorAll('.tabset').forEach((set, si) => {
       const btns = [...set.querySelectorAll<HTMLButtonElement>('.tabset-nav button')];
-      const nav = set.querySelector('.tabset-nav'); nav?.setAttribute('role', 'tablist');
-      const show = (id: string) => btns.forEach((b) => { const on = b.dataset.tab === id; b.setAttribute('aria-selected', String(on)); const p = set.querySelector<HTMLElement>('#' + CSS.escape(b.dataset.tab!)); if (p) p.hidden = !on; });
-      btns.forEach((b) => { b.setAttribute('role', 'tab'); b.addEventListener('click', () => show(b.dataset.tab!)); });
-      if (btns[0]) show(btns[0].dataset.tab!);
+      const nav = set.querySelector<HTMLElement>('.tabset-nav');
+      if (!nav || !btns.length) return;
+      nav.setAttribute('role', 'tablist');
+      const prev = set.previousElementSibling;
+      const head = prev?.matches('h1, h2, h3, h4') ? prev : document.querySelector('main h1');
+      if (head?.textContent?.trim()) nav.setAttribute('aria-label', head.textContent.replace(/\s+/g, ' ').trim());
+      const panelOf = (b: HTMLButtonElement) => set.querySelector<HTMLElement>('#' + CSS.escape(b.dataset.tab || ''));
+      function show(i: number) {
+        btns.forEach((b, k) => { const on = k === i; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; const p = panelOf(b); if (p) p.hidden = !on; });
+      }
+      btns.forEach((b, i) => {
+        if (!b.id) b.id = `tabset-${si}-tab-${i}`;
+        b.setAttribute('role', 'tab');
+        const p = panelOf(b);
+        if (p) { b.setAttribute('aria-controls', p.id); p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', b.id); p.tabIndex = 0; }
+        b.addEventListener('click', () => show(i));
+        b.addEventListener('keydown', (e) => {
+          const n = btns.length;
+          const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+          if (j < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+          e.preventDefault(); show(j); btns[j].focus();
+        });
+      });
+      // a link to something inside a panel (#id) opens that panel
+      const fromHash = () => {
+        let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
+        const el = id ? document.getElementById(id) : null;
+        return el ? btns.findIndex((b) => panelOf(b)?.contains(el)) : -1;
+      };
+      const start = fromHash(); show(start >= 0 ? start : 0);
+      addEventListener('hashchange', () => { const k = fromHash(); if (k >= 0) show(k); });
+    });
+    // links that open a new tab say so to screen readers (texts from the CMS are marked at build time; this covers the templates)
+    const NEW_TAB = body.dataset.newTab || '(opens in a new tab)';
+    document.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]').forEach((a) => {
+      if (a.querySelector('[data-nt]')) return;
+      const label = a.getAttribute('aria-label');
+      if (label !== null) { if (!label.includes(NEW_TAB)) a.setAttribute('aria-label', `${label} ${NEW_TAB}`); return; }
+      const s = document.createElement('span'); s.className = 'sr-only'; s.dataset.nt = ''; s.setAttribute('data-pagefind-ignore', ''); s.textContent = ` ${NEW_TAB}`; a.append(s);
     });
     // Mobile menu
     const menu = document.getElementById('mobile-menu') as HTMLDialogElement | null;
@@ -212,54 +264,9 @@ const original = ORIGIN + (origPath ?? stripLang(current));
       btn.replaceWith(f);
     });
 
-    // Forms: with the CMS connected (PUBLIC_CMS_URL) the answers go to 92 · Form submissions in WOA Admin.
-    // Without it, or if sending fails, the form and everything typed stay on the page with a message and a link to the
-    // organisation's own form (the visitor is never sent away with an empty form).
-    const CMS = (import.meta.env.PUBLIC_CMS_URL || '').replace(/\/$/, '');
-    const failed = (form: HTMLFormElement, btn: HTMLButtonElement | null) => {
-      if (btn) btn.disabled = false;
-      let box = form.querySelector<HTMLElement>('.form-error');
-      if (!box) {
-        box = document.createElement('div'); box.className = 'form-error'; box.setAttribute('role', 'alert'); box.tabIndex = -1;
-        box.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><p></p>';
-        const a = document.createElement('a'); a.href = body.dataset.original || 'https://olympians.org/'; a.target = '_blank'; a.rel = 'noopener'; a.className = 'link-arrow';
-        a.textContent = body.dataset.formOriginal || 'Open the form on olympians.org';
-        box.querySelector('p')!.textContent = body.dataset.formFailed || 'Your message could not be sent.';
-        box.appendChild(a);
-        (btn || form.lastElementChild)?.insertAdjacentElement(btn ? 'beforebegin' : 'afterend', box);
-      }
-      box.focus();
-    };
-    document.querySelectorAll<HTMLFormElement>('main form').forEach((form, i) => {
-      if (CMS) form.insertAdjacentHTML('beforeend', '<input type="text" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp-field">');
-      // "at least one" for checkbox groups: the first box carries the browser's message
-      const groupFirst = [...form.querySelectorAll<HTMLInputElement>('input[data-group-required]')];
-      const groupOk = (first: HTMLInputElement) => [...form.querySelectorAll<HTMLInputElement>(`input[type=checkbox][name="${CSS.escape(first.name)}"]`)].some(b => b.checked);
-      form.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.type !== 'checkbox') return; groupFirst.filter(f => f.name === t.name).forEach(f => f.setCustomValidity('')); });
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        for (const first of groupFirst) { if (!groupOk(first)) { first.setCustomValidity(body.dataset.formGroup || 'Select at least one option.'); first.reportValidity(); return; } }
-        const btn = form.querySelector<HTMLButtonElement>('[type=submit], button:not([type])');
-        if (!CMS) return failed(form, btn);
-        const path = location.pathname.slice(BASE.length) || '/';
-        const lang = (path.match(/^\/(fr|es)\//) || [])[1] || 'en';
-        const key = (path.replace(/^\/(fr|es)(?=\/)/, '').replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'home') + (i ? `-${i + 1}` : '');
-        const fd = new FormData(form); fd.set('_lang', lang); fd.set('_page', path);
-        fd.set('_required', [...new Set([...form.querySelectorAll<HTMLInputElement>('[required][name]')].map(el => el.name))].join(','));
-        // photos need a multipart body; text-only forms stay form-encoded
-        const hasFiles = [...form.querySelectorAll<HTMLInputElement>('input[type=file]')].some(f => f.files && f.files.length);
-        if (btn) btn.disabled = true;
-        try {
-          const res = await fetch(`${CMS}/api/woa/forms/${key}`, { method: 'POST', body: hasFiles ? fd : new URLSearchParams(fd as any) });
-          const j = await res.json();
-          if (!res.ok || !j.ok) throw new Error(j.error || String(res.status));
-          const done = document.createElement('div'); done.className = 'form-done'; done.setAttribute('role', 'status');
-          done.innerHTML = '<svg class="icon"><use href="#i-check"/></svg><p></p>';
-          done.querySelector('p')!.textContent = j.message || body.dataset.formSent || 'Thank you, your message has been sent.';
-          form.replaceWith(done);
-        } catch { failed(form, btn); }
-      });
-    });
+    // Forms: checks with an error summary, date of birth boxes, country search, photo list, drafts, sending to WOA Admin
+    // (src/lib/forms-client.ts; markup from tidyForms() in src/lib/site.ts)
+    initForms(BASE);
 
     // Search (Pagefind, static index)
     const dlg = document.getElementById('search') as HTMLDialogElement;
@@ -273,13 +280,26 @@ const original = ORIGIN + (origPath ?? stripLang(current));
     document.querySelector('[data-close-search]')?.addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     swipeToClose(dlg, 'y');
-    document.addEventListener('keydown', (e) => { if (e.key === '/' && !dlg.open && !(e.target as HTMLElement).closest('input,textarea,select')) { e.preventDefault(); open(); } });
+    // "/" opens search only when nobody is typing (WCAG 2.1.4): never in a field or editable text, never with Ctrl/Alt/Cmd, never while a dialog is open
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      const el = (document.activeElement || e.target) as HTMLElement | null;
+      if (el && (el.isContentEditable || el.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"], [role="searchbox"]'))) return;
+      e.preventDefault(); open();
+    });
+    // the number of results is read out once (polite status line); the list itself is not a live region
+    const status = document.getElementById('sd-status') as HTMLElement | null;
+    const pageLang = document.documentElement.lang || 'en';
+    const say = (n: number | null) => {
+      if (!status) return;
+      status.textContent = n === null ? '' : n === 0 ? (body.dataset.noResults || 'No results') : n === 1 ? (status.dataset.one || '1 result') : (status.dataset.many || '{n} results').replace('{n}', n.toLocaleString(pageLang));
+    };
     const TYPE_ORDER: Record<string, number> = { Page: 0, 'Best Practice': 2, News: 3 };
     async function run(q: string) {
       const my = ++seq;
-      if (q.trim().length < 2) { out.innerHTML = ''; return; }
+      if (q.trim().length < 2) { out.innerHTML = ''; say(null); return; }
       const m = pf || (await loadPf()); if (my !== seq) return;
-      if (!m) { out.innerHTML = ''; return; }
+      if (!m) { out.innerHTML = ''; say(null); return; }
       const res = await m.search(q); if (my !== seq) return;
       const data = await Promise.all(res.results.slice(0, 30).map((r: any) => r.data())); if (my !== seq) return;
       const ql = q.trim().toLowerCase();
@@ -288,6 +308,7 @@ const original = ORIGIN + (origPath ?? stripLang(current));
         return (ea + (TYPE_ORDER[a.meta.type] ?? 1)) - (eb + (TYPE_ORDER[b.meta.type] ?? 1));
       });
       document.dispatchEvent(new CustomEvent('woa:search', { detail: { q, n: res.results.length } }));
+      say(res.results.length);
       if (!data.length) { out.innerHTML = `<p class="sd-empty">${document.body.dataset.noResults || 'No results'}</p>`; return; }
       out.innerHTML = `<ul>${data.slice(0, 20).map((d: any) => `<li><a href="${esc(d.url)}"><span class="sd-type">${esc(d.meta.type || '')}</span><span class="sd-title">${esc(d.meta.title || '')}</span><span class="sd-ex">${d.excerpt}</span></a></li>`).join('')}</ul>`;
     }
