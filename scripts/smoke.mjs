@@ -1,7 +1,7 @@
 // Smoke test of the built site: horizontal scroll, console errors, broken images. Usage: node scripts/smoke.mjs <baseUrl>
 import { chromium } from 'playwright';
 import fs from 'node:fs';
-const base = process.argv[2] || 'http://localhost:4321/woa';
+const base = process.argv[2] || 'http://localhost:4321/woa-next';
 const SUF = process.env.LANG_PREFIX ? '.' + process.env.LANG_PREFIX.replace('/', '') : '';
 const strip = (p) => p.replace(/^\/(fr|es)(?=\/)/, '');
 const pages = JSON.parse(fs.readFileSync(`src/data/pages${SUF}.json`, 'utf8')).map(p => strip(p.path));

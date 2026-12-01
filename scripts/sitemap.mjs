@@ -2,7 +2,7 @@
 // Lists every page that is its own main address: redirect stubs, noindex pages, 404 and pages whose canonical
 // points elsewhere (best practices that are also in News) are left out. Each entry carries its language versions.
 import fs from 'node:fs'; import path from 'node:path';
-const SITE = 'https://stellasdeutsch-dev.github.io'; const BASE = '/woa';
+const SITE = 'https://stellasdeutsch-dev.github.io'; const BASE = '/woa-next';
 const files = []; const walk = d => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (!/^(pagefind|_astro)$/.test(f)) walk(p); } else if (f === 'index.html') files.push(p); } }; walk('dist');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const out = [];

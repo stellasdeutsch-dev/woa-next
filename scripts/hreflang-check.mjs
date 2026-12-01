@@ -1,6 +1,6 @@
 // hreflang check over dist/: every alternate must exist and must list this page back. Usage: node scripts/hreflang-check.mjs
 import fs from 'node:fs'; import path from 'node:path';
-const SITE = 'https://stellasdeutsch-dev.github.io/woa';
+const SITE = 'https://stellasdeutsch-dev.github.io/woa-next';
 const files = []; const walk = d => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (!/^(pagefind|_astro|_img)$/.test(f)) walk(p); } else if (f === 'index.html') files.push(p); } }; walk('dist');
 const urlOf = f => SITE + '/' + path.relative('dist', path.dirname(f)).split(path.sep).filter(Boolean).join('/') + (path.dirname(f) === 'dist' ? '' : '/');
 const alts = new Map();
